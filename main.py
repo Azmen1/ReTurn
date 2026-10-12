@@ -7,13 +7,17 @@ from scenes.menu import MenuState
 from scenes.battle import BattleState
 from scenes.gamer_over import GameOverState, VictoryState, WaveCompleteState
 from scenes.level_up import LevelUpState
+from scenes.shop import ShopState
+from systems.shop import ShopSession
 from data.balance import RECOVERY_PERCENT, TOTAL_WAVES, WAVE_TIER_SIZE
+from data.shop import SHOP_WAVES
 
 MENU = "MENU"
 BATTLE = "BATTLE"
 GAME_OVER = "GAME_OVER"
 VICTORY = "VICTORY"
 LEVEL_UP = "LEVEL_UP"
+SHOP = "SHOP"
 TRANSITION_FRAMES = 20
 TRANSITION_MIDDLE = TRANSITION_FRAMES // 2
 
@@ -27,13 +31,17 @@ class App:
 		self.campaign_completed = False
 		self.match_closed = False
 		self.last_match_summary = None
+		self.shop_sessions = {}
+		self.purchased_shop_limits = set()
+		self.economy_transactions = []
 		self.match_started_at = time.monotonic()
 		self.state_classes = {
 			MENU: lambda payload=None: MenuState(),
 			BATTLE: self.criar_batalha,
-			GAME_OVER: lambda payload=None: GameOverState(),
+			GAME_OVER: lambda payload=None: GameOverState(payload),
 			VICTORY: lambda payload=None: VictoryState(payload),
 			LEVEL_UP: lambda payload=None: LevelUpState(self.change_state, self.player, payload),
+			SHOP: self.criar_loja,
 			"WAVE_COMPLETE": self.criar_resultado_onda,
 		}
 		self.current_state = self.state_classes[MENU](None)
@@ -66,6 +74,28 @@ class App:
 		if payload.get("campanha_concluida"):
 			return VictoryState(payload)
 		return WaveCompleteState(self.change_state, payload)
+
+	def criar_loja(self, payload=None):
+		payload = payload or {}
+		wave = int(payload["shop_wave"]) if "shop_wave" in payload else self.wave_number
+		if wave not in SHOP_WAVES or self.campaign_completed or self.wave_number != wave:
+			return getattr(self, "current_state", None)
+		session = self.shop_sessions.get(wave)
+		if session is None:
+			session = ShopSession(wave, self.purchased_shop_limits)
+			self.shop_sessions[wave] = session
+		elif session.closed:
+			return getattr(self, "current_state", None)
+		return ShopState(self.change_state, self.player, session, self.registrar_transacao)
+
+	def registrar_transacao(self, tipo, item_id, quantidade, preco, loja):
+		self.economy_transactions.append({
+			"tipo": tipo,
+			"item_id": item_id,
+			"quantidade": quantidade,
+			"preco": preco,
+			"loja": loja,
+		})
 
 	def change_state(self, state_name, payload=None):
 		if state_name == MENU and isinstance(payload, dict):
@@ -111,6 +141,9 @@ class App:
 			self.player.hp = min(self.player.max_hp, self.player.hp + cura)
 			payload["hp_recovered"] = self.player.hp - antes
 		self.wave_number += 1
+		if self.wave_number in (5, 10, 15, 20):
+			payload["abrir_loja"] = True
+			payload["shop_wave"] = self.wave_number
 		payload["finalizado"] = True
 		if transicionar:
 			self.change_state("WAVE_COMPLETE", payload)
@@ -136,7 +169,7 @@ class App:
 			"exit_hp": max(0, battle.player.hp),
 		})
 		self.encerrar_partida("DERROTA", battle.wave_number)
-		self.change_state(GAME_OVER)
+		self.change_state(GAME_OVER, self.last_match_summary)
 
 	def encerrar_partida(self, result, final_wave):
 		if self.match_closed:
@@ -148,6 +181,13 @@ class App:
 			"waves_won": self.waves_won,
 			"duration_seconds": round(time.monotonic() - self.match_started_at, 1),
 			"encounters": list(self.match_log),
+			"economia": {
+				"ouro_combate": self.player.gold_from_combat,
+				"ouro_vendas": self.player.gold_from_sales,
+				"ouro_gasto": self.player.gold_spent,
+				"saldo_final": self.player.gold,
+				"transacoes": list(self.economy_transactions),
+			},
 		}
 		self.salvar_partida(self.last_match_summary)
 
@@ -175,6 +215,9 @@ class App:
 		self.campaign_completed = False
 		self.match_closed = False
 		self.last_match_summary = None
+		self.shop_sessions = {}
+		self.purchased_shop_limits = set()
+		self.economy_transactions = []
 		self.match_started_at = time.monotonic()
 
 	def update(self):

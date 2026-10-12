@@ -12,6 +12,10 @@ class Player:
 		self.luck = base_stats["luck"]
 		self.level = base_stats["level"]
 		self.xp = base_stats["xp"]
+		self.gold = 0
+		self.gold_from_combat = 0
+		self.gold_from_sales = 0
+		self.gold_spent = 0
 		self.inventory = []
 		self.defendendo = False
 		self.contra_ataque = False

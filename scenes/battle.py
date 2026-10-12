@@ -2,8 +2,10 @@ import pyxel
 from entities.enemy import Enemy
 from data.balance import MULTIPLICADOR_GOLPE_FORTE, TOTAL_WAVES
 from systems.combat import build_turn_order, calcular_cura, calcular_dano
+from systems.items import usar_item_do_inventario
 from systems.loot import gerar_loot
 from systems.progression import gerar_encontro, verificar_level_up
+from data.shop import recompensa_ouro
 
 GAME_OVER = "GAME_OVER"
 LEVEL_UP = "LEVEL_UP"
@@ -295,34 +297,11 @@ class BattleState:
 		index = self.selected_item_index % len(self.player.inventory)
 		item = self.player.inventory[index]
 
-		if item.tipo in ("arma", "armadura"):
-			anterior = self.player.equipamentos[item.tipo]
-			self.player.equipamentos[item.tipo] = item
-			self.player.inventory.pop(index)
-			if anterior is not None:
-				self.player.inventory.append(anterior)
-			self.registrar_log(f"PLAYER equipou {item.nome}")
-
-		elif item.tipo == "cura" or (item.tipo == "totem" and item.habilidade == "cura"):
-			cura = calcular_cura(item, self.player)
-			if cura <= 0:
-				self.registrar_log("SEM HP PARA RECUPERAR")
-				return
-			self.player.inventory.pop(index)
-			self.player.hp += cura
-			self.registrar_log(f"PLAYER usou {item.nome} (+{cura} HP)")
-		elif item.tipo in ("buff_atk", "buff_defesa") or item.tipo == "totem":
-			self.player.inventory.pop(index)
-			if item.habilidade == "buff_atk" or item.tipo == "buff_atk":
-				self.player.atk += int(item.valor)
-				atributo = "ATK"
-			else:
-				self.player.def_ += int(item.valor)
-				atributo = "DEF"
-			self.registrar_log(f"PLAYER usou {item.nome} (+{item.valor} {atributo})")
-		else:
-			self.registrar_log("ITEM NAO UTILIZAVEL")
+		ok, mensagem, _ = usar_item_do_inventario(self.player, item)
+		if not ok:
+			self.registrar_log(mensagem)
 			return
+		self.registrar_log(mensagem)
 
 		self.waiting_item_menu = False
 		self.player_actions += 1
@@ -382,18 +361,22 @@ class BattleState:
 
 	def resolver_recompensa_vitoria(self):
 		if self.victory_resolved:
-			return {"itens": [], "xp": 0}
+			return {"itens": [], "xp": 0, "gold": 0}
 
 		itens, xp = gerar_loot(self.enemy, self.player)
+		gold = recompensa_ouro(self.enemy.tier, self.enemy.category)
 		self.player.inventory.extend(itens)
 		self.player.xp += xp
+		self.player.gold += gold
+		self.player.gold_from_combat += gold
 		self.victory_resolved = True
 
 		for item in itens:
 			self.registrar_log(f"LOOT: {item.nome}")
 		self.registrar_log(f"XP +{xp}")
+		self.registrar_log(f"OURO +{gold}")
 
-		return {"itens": itens, "xp": xp}
+		return {"itens": itens, "xp": xp, "gold": gold, "gold_total": self.player.gold}
 
 	def desenhar_barra_hp(self, x, y, largura, hp, max_hp, cor):
 		proporcao = max(0, min(1, hp / max_hp))

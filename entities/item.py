@@ -1,5 +1,6 @@
 class Item:
-	def __init__(self, nome, tipo, valor=0, *, bonus_atk=0, bonus_defesa=0, habilidade=None, percentual_cura=None):
+	def __init__(self, nome, tipo, valor=0, *, item_id=None, bonus_atk=0, bonus_defesa=0, habilidade=None, percentual_cura=None):
+		self.item_id = item_id
 		self.nome = nome
 		self.tipo = tipo
 		self.valor = valor
@@ -8,6 +9,7 @@ class Item:
 		self.habilidade = habilidade
 		self.percentual_cura = percentual_cura
 		self.efeito = {
+			"item_id": item_id,
 			"tipo": tipo,
 			"valor": valor,
 			"habilidade": habilidade,
