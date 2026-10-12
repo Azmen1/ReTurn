@@ -13,6 +13,7 @@ from data.balance import (
 	ELITE_NAMES,
 	ELITE_PATTERNS,
 	PATTERNS,
+	XP_REWARDS_BY_ENCOUNTER,
 	TOTAL_WAVES,
 	WAVE_TIER_SIZE,
 	XP_BASE,
@@ -96,7 +97,6 @@ def arredondar_atributo(valor: float, minimo: int) -> int:
 
 def gerar_encontro(wave_number: int, rng=None) -> dict:
 	dados = dados_encontro(wave_number, rng)
-	rng = random if rng is None else rng
 	base = _interpolar(_referencias_por_onda(), wave_number)
 	modificador = ENCOUNTER_CATEGORY_MODIFIERS[dados["category"]]
 	arquetipo = ARCHETYPE_DEFINITIONS[dados["archetype"]]
@@ -110,10 +110,10 @@ def gerar_encontro(wave_number: int, rng=None) -> dict:
 		limite = 1 if stat in ("hp", "atk", "speed") else 0
 		stats[stat] = arredondar_atributo(valor_modificado, limite)
 	stats["max_hp"] = stats["hp"]
+	stats["xp_reward"] = XP_REWARDS_BY_ENCOUNTER[(wave_number, dados["archetype"])]
 	stats["level"] = dados["tier"]
 	stats.update(dados)
 	return stats
-
 
 def xp_necessario(level: int) -> int:
 	return XP_BASE + (level - 1) * XP_GROWTH

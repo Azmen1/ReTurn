@@ -1,5 +1,5 @@
 from typing import Iterable, List, Any
-from math import floor
+from math import ceil, floor
 
 
 from data.balance import (
@@ -36,6 +36,18 @@ def aplicar_dano(alvo: Any, dano: int) -> int:
     dano_aplicado = min(hp_anterior, max(0, int(dano)))
     alvo.hp = hp_anterior - dano_aplicado
     return dano_aplicado
+
+
+def calcular_cura(item: Any, alvo: Any) -> int:
+    """Calcula a cura efetiva sem permitir ressurreição ou excesso de HP."""
+    if getattr(alvo, "hp", 0) <= 0:
+        return 0
+    percentual = getattr(item, "percentual_cura", None)
+    if percentual is None:
+        potencial = int(getattr(item, "valor", 0))
+    else:
+        potencial = ceil(float(percentual) * int(alvo.max_hp))
+    return min(max(0, potencial), max(0, int(alvo.max_hp) - int(alvo.hp)))
 
 
 def calcular_dano_bruto(atacante: Any, alvo: Any, multiplicador_ataque: float = 1.0) -> int:

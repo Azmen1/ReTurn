@@ -10,13 +10,11 @@ def gerar_loot(enemy, player=None):
 	Returns:
 		tuple[list[Item], int]: (dropped_items, xp_reward)
 	"""
-	nivel = int(getattr(enemy, "level", 1))
 	luck = int(getattr(player if player is not None else enemy, "luck", 0))
-	atk = int(getattr(enemy, "atk", 0))
-	defesa = int(getattr(enemy, "def_", 0))
-
-	# XP scales primarily with level, with a small influence from combat stats.
-	xp = max(1, 8 + (nivel * 4) + atk + (defesa // 2))
+	nivel = int(getattr(enemy, "level", 1))
+	xp = int(getattr(enemy, "xp_reward", 0))
+	if xp <= 0:
+		xp = max(1, 8 + (nivel * 4) + int(getattr(enemy, "atk", 0)) + int(getattr(enemy, "def_", 0)) // 2)
 
 	itens = []
 

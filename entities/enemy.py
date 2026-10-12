@@ -18,6 +18,7 @@ class Enemy:
 		self.archetype = base_stats.get("archetype", "BASICO")
 		self.name = base_stats.get("name", "INIMIGO")
 		self.pattern = tuple(base_stats.get("pattern", ("ATACAR",)))
+		self.xp_reward = int(base_stats.get("xp_reward", 0))
 		self.pattern_index = 0
 		self.preparado = False
 		self.defendendo = False

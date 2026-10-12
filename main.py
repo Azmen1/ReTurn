@@ -2,10 +2,7 @@ import pyxel
 import time
 import json
 import os
-from entities.enemy import Enemy
 from entities.player import Player
-from systems.combat import build_turn_order, calcular_dano_bruto, aplicar_dano
-from systems.loot import gerar_loot
 from scenes.menu import MenuState
 from scenes.battle import BattleState
 from scenes.gamer_over import GameOverState, VictoryState, WaveCompleteState
@@ -89,6 +86,10 @@ class App:
 			"result": "VITORIA",
 			"actions": payload.get("player_actions", 0),
 			"offensive_actions": payload.get("offensive_actions", 0),
+			"turn_actions": payload.get("turn_actions", 0),
+			"item_uses": payload.get("item_uses", 0),
+			"rounds": payload.get("rounds", 0),
+			"enemy_offensive_actions": payload.get("enemy_offensive_actions", 0),
 			"damage_received": payload.get("damage_received", 0),
 			"entry_hp": payload.get("entry_hp"),
 			"exit_hp": payload.get("exit_hp"),
@@ -126,6 +127,10 @@ class App:
 			"result": "DERROTA",
 			"actions": battle.player_actions,
 			"offensive_actions": battle.offensive_actions,
+			"turn_actions": battle.turn_actions,
+			"item_uses": battle.item_uses,
+			"rounds": battle.rounds,
+			"enemy_offensive_actions": battle.enemy_offensive_actions,
 			"damage_received": battle.damage_received,
 			"entry_hp": battle.entry_hp,
 			"exit_hp": max(0, battle.player.hp),

@@ -10,29 +10,26 @@ PLAYER_BASE_STATS = {
 }
 
 ENEMY_BASE_STATS = {
-	"hp": 24,
-	"max_hp": 24,
-	"atk": 5,
+	"hp": 18,
+	"max_hp": 18,
+	"atk": 4,
 	"def_": 2,
-	"speed": 3,
+	"speed": 2,
 	"luck": 2,
 	"level": 1,
 }
 
 WAVE_TIER_SIZE = 5
 TOTAL_WAVES = 20
-TOTAL_TIERS = TOTAL_WAVES // WAVE_TIER_SIZE
 ENCOUNTER_SEQUENCE = ("COMUM", "COMUM", "COMUM", "ELITE", "CHEFE")
 INTERPOLATION_WAVES = (1, 6, 11, 16)
 RECOVERY_PERCENT = 30
-TARGET_MATCH_DURATION_MINUTES = (20, 30)
 
-# The tier references are the midpoints of the original balancing ranges.
 ENEMY_TIER_REFERENCES = {
-	1: {"hp": 22, "atk": 4, "def_": 2, "speed": 2, "luck": 2},
-	2: {"hp": 29, "atk": 7, "def_": 4, "speed": 4, "luck": 4},
-	3: {"hp": 38, "atk": 10, "def_": 6, "speed": 6, "luck": 6},
-	4: {"hp": 49, "atk": 14, "def_": 8, "speed": 8, "luck": 8},
+	1: {"hp": 18, "atk": 4, "def_": 2, "speed": 2, "luck": 2},
+	2: {"hp": 27, "atk": 7, "def_": 3, "speed": 4, "luck": 3},
+	3: {"hp": 36, "atk": 10, "def_": 4, "speed": 5, "luck": 6},
+	4: {"hp": 51, "atk": 13, "def_": 5, "speed": 6, "luck": 8},
 }
 
 ENCOUNTER_CATEGORY_MODIFIERS = {
@@ -106,3 +103,14 @@ MULTIPLICADOR_DEFENDER = 0.5
 MULTIPLICADOR_CONTRA_ATAQUE = 1.5
 MULTIPLICADOR_GOLPE_FORTE = 1.75
 DANO_MINIMO = 1
+
+XP_REWARDS_BY_ENCOUNTER = {
+	(1, "BASICO"): 17, (2, "BRUTO"): 18, (3, "BRUTO"): 19,
+	(4, "BRUTO"): 20, (5, "BRUTO"): 21, (6, "GUARDIAO"): 24,
+	(7, "GUARDIAO"): 25, (8, "BASICO"): 26, (8, "BRUTO"): 27,
+	(9, "GUARDIAO"): 27, (10, "GUARDIAO"): 29, (11, "DUELISTA"): 32,
+	(12, "DUELISTA"): 33, (13, "BRUTO"): 35, (13, "GUARDIAO"): 34,
+	(14, "DUELISTA"): 36, (15, "DUELISTA"): 38, (16, "BRUTO"): 42,
+	(17, "GUARDIAO"): 41, (18, "DUELISTA"): 41, (19, "BRUTO"): 44,
+	(19, "DUELISTA"): 42, (19, "GUARDIAO"): 42, (20, "BASICO"): 44,
+}

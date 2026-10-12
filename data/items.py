@@ -3,13 +3,13 @@ WEAPON_ITEMS = {
 		"nome": "Espada Curta",
 		"tipo": "arma",
 		"valor": 0,
-		"bonus_atk": 3,
+		"bonus_atk": 2,
 	},
 	"machado": {
 		"nome": "Machado",
 		"tipo": "arma",
 		"valor": 0,
-		"bonus_atk": 6,
+		"bonus_atk": 3,
 	},
 }
 
@@ -24,7 +24,7 @@ ARMOR_ITEMS = {
 		"nome": "Armadura de Ferro",
 		"tipo": "armadura",
 		"valor": 0,
-		"bonus_defesa": 5,
+		"bonus_defesa": 4,
 	},
 }
 

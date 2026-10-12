@@ -1,12 +1,10 @@
 import pyxel
 from entities.enemy import Enemy
-from entities.player import Player
 from data.balance import MULTIPLICADOR_GOLPE_FORTE, TOTAL_WAVES
-from systems.combat import build_turn_order, calcular_dano, obter_ataque_total, obter_defesa_total
+from systems.combat import build_turn_order, calcular_cura, calcular_dano
 from systems.loot import gerar_loot
 from systems.progression import gerar_encontro, verificar_level_up
 
-VICTORY = "VICTORY"
 GAME_OVER = "GAME_OVER"
 LEVEL_UP = "LEVEL_UP"
 MENU = "MENU"
@@ -36,8 +34,12 @@ class BattleState:
 		self.battle_result_resolved = False
 		self.damage_numbers = []
 		self.player_actions = 0
+		self.turn_actions = 0
+		self.item_uses = 0
 		self.offensive_actions = 0
+		self.enemy_offensive_actions = 0
 		self.damage_received = 0
+		self.rounds = 0
 		self.entry_hp = player.hp
 		self.player.defendendo = False
 		self.player.contra_ataque = False
@@ -68,6 +70,7 @@ class BattleState:
 
 	def iniciar_rodada(self):
 		self.round_number += 1
+		self.rounds = self.round_number
 		self.turn_order = build_turn_order((self.player, self.enemy))
 		self.turn_index = 0
 		self.round_active = True
@@ -135,16 +138,17 @@ class BattleState:
 			self.registrar_log("ENEMY RECOMPONDO")
 		elif acao == "GOLPE_FORTE":
 			if inimigo.preparado:
+				self.enemy_offensive_actions += 1
 				self.executar_ataque(inimigo, alvo, nomes, MULTIPLICADOR_GOLPE_FORTE)
 			else:
 				self.registrar_log("GOLPE FORTE CANCELADO")
 		else:
+			self.enemy_offensive_actions += 1
 			self.executar_ataque(inimigo, alvo, nomes)
 		inimigo.registrar_acao(acao)
 
 	def executar_ataque(self, atacante, alvo, nomes, multiplicador_ataque=1.0):
 		contra_ataque = getattr(atacante, "contra_ataque", False)
-		bloqueou = getattr(alvo, "defendendo", False)
 		dano = calcular_dano(atacante, alvo, multiplicador_ataque)
 		if alvo is self.player:
 			self.damage_received += dano
@@ -234,6 +238,7 @@ class BattleState:
 
 		if action_index == 0:  # ATACAR
 			self.player_actions += 1
+			self.turn_actions += 1
 			self.offensive_actions += 1
 			self.executar_ataque(self.player, self.enemy, nomes)
 			if not self.enemy.esta_vivo():
@@ -246,10 +251,12 @@ class BattleState:
 			return
 		elif action_index == 2:  # DEFENDER
 			self.player_actions += 1
+			self.turn_actions += 1
 			self.player.defendendo = True
 			self.registrar_log("PLAYER entrou em DEFESA")
 		elif action_index == 3:  # FUGIR
 			self.player_actions += 1
+			self.turn_actions += 1
 			chance = self.calcular_chance_fuga()
 			sucesso = pyxel.rndi(1, 100) <= chance
 			if sucesso:
@@ -296,8 +303,8 @@ class BattleState:
 				self.player.inventory.append(anterior)
 			self.registrar_log(f"PLAYER equipou {item.nome}")
 
-		elif item.tipo == "cura" or item.tipo == "totem" and item.habilidade == "cura":
-			cura = min(max(0, int(item.valor)), self.player.max_hp - self.player.hp)
+		elif item.tipo == "cura" or (item.tipo == "totem" and item.habilidade == "cura"):
+			cura = calcular_cura(item, self.player)
 			if cura <= 0:
 				self.registrar_log("SEM HP PARA RECUPERAR")
 				return
@@ -319,6 +326,7 @@ class BattleState:
 
 		self.waiting_item_menu = False
 		self.player_actions += 1
+		self.item_uses += 1
 		#self.consumir_turno_player()
 
 	def consumir_turno_player(self):
@@ -339,6 +347,10 @@ class BattleState:
 			"exit_hp": self.player.hp,
 			"player_actions": self.player_actions,
 			"offensive_actions": self.offensive_actions,
+			"turn_actions": self.turn_actions,
+			"item_uses": self.item_uses,
+			"rounds": self.rounds,
+			"enemy_offensive_actions": self.enemy_offensive_actions,
 			"damage_received": self.damage_received,
 			"encounter": self.encounter,
 			"niveis_subidos": niveis_subidos,
@@ -449,6 +461,8 @@ class BattleState:
 							resumo = f"ATK+{item.bonus_atk}"
 						elif item.tipo == "armadura":
 							resumo = f"DEF+{item.bonus_defesa}"
+						elif item.percentual_cura is not None:
+							resumo = f"CURA {int(item.percentual_cura * 100)}%/{calcular_cura(item, self.player)}"
 						else:
 							resumo = f"{item.habilidade or item.tipo}:{item.valor}"
 						pyxel.text(17, y + 1, f"{cursor}{item.nome} {resumo}", color)

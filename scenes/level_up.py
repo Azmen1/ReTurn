@@ -4,7 +4,6 @@ from data.balance import LEVEL_UP_POINTS, STAT_POINT_VALUE
 STATS_DISPONIVEIS = ["hp", "atk", "def_", "speed", "luck"]
 LABELS = {"hp": "HP", "atk": "ATK", "def_": "DEF", "speed": "SPD", "luck": "LUCK"}
 
-MENU = "MENU"
 LEVEL_UP = "LEVEL_UP"
 
 
@@ -77,7 +76,8 @@ class LevelUpState:
 		for idx, stat in enumerate(STATS_DISPONIVEIS):
 			cursor = ">" if idx == self.selecionado else " "
 			cor = 10 if idx == self.selecionado else 7
-			pyxel.text(8, 36 + idx * 10, f"{cursor} {LABELS[stat]}: +{self.distribuido[stat]}", cor)
+			ganho = self.distribuido[stat] * STAT_POINT_VALUE[stat]
+			pyxel.text(8, 36 + idx * 10, f"{cursor} {LABELS[stat]}: {self.distribuido[stat]} (+{ganho})", cor)
 
 		pyxel.text(8, 100, "LEFT/RIGHT: ajustar", 6)
 		pyxel.text(8, 108, "ENTER/Z: confirmar", 6)
