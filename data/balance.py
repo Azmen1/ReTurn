@@ -1,8 +1,8 @@
 PLAYER_BASE_STATS = {
 	"hp": 30,
 	"max_hp": 30,
-	"atk": 6,
-	"def_": 3,
+	"atk": 5,
+	"def_": 5,
 	"speed": 4,
 	"luck": 5,
 	"level": 1,
@@ -45,18 +45,21 @@ ARCHETYPE_DEFINITIONS = {
 	"DUELISTA": {"name": "DUELISTA", "hp": 0.75, "atk": 1.00, "def_": 0.75, "speed": 2},
 }
 
+ARQUETIPOS_COMUNS = (
+    "BASICO",
+    "BRUTO",
+    "GUARDIAO",
+    "DUELISTA",
+)
+
 COMMON_ARCHETYPES_BY_TIER = {
-	1: ("BASICO", "BRUTO", ("BRUTO",)),
-	2: ("GUARDIAO", "GUARDIAO", ("BASICO", "BRUTO")),
-	3: ("DUELISTA", "DUELISTA", ("BRUTO", "GUARDIAO")),
-	4: ("BRUTO", "GUARDIAO", ("DUELISTA",)),
+    tier: (ARQUETIPOS_COMUNS,) * 3
+    for tier in range(1, 5)
 }
 
 ELITE_ARCHETYPE_BY_TIER = {
-	1: ("BRUTO",),
-	2: ("GUARDIAO",),
-	3: ("DUELISTA",),
-	4: ("BRUTO", "GUARDIAO", "DUELISTA"),
+    tier: ("BRUTO", "GUARDIAO", "DUELISTA")
+    for tier in range(1, 5)
 }
 
 ELITE_NAMES = {

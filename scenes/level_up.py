@@ -1,5 +1,6 @@
 import pyxel
 from data.balance import LEVEL_UP_POINTS, STAT_POINT_VALUE
+from systems.backgrounds import desenhar_fundo
 
 STATS_DISPONIVEIS = ["hp", "atk", "def_", "speed", "luck"]
 LABELS = {"hp": "HP", "atk": "ATK", "def_": "DEF", "speed": "SPD", "luck": "LUCK"}
@@ -69,15 +70,15 @@ class LevelUpState:
 		self.change_state("WAVE_COMPLETE", self.completion_payload)
 
 	def draw(self):
-		pyxel.cls(4)
-		pyxel.text(36, 8, f"LEVEL UP! Nivel {self.player.level}", 7)
-		pyxel.text(8, 20, f"Pontos restantes: {self.pontos_restantes}", 10)
+		desenhar_fundo("final")
+		pyxel.text(72, 16, f"LEVEL UP! Nivel {self.player.level}", 7)
+		pyxel.text(16, 40, f"Pontos restantes: {self.pontos_restantes}", 10)
 
 		for idx, stat in enumerate(STATS_DISPONIVEIS):
 			cursor = ">" if idx == self.selecionado else " "
 			cor = 10 if idx == self.selecionado else 7
 			ganho = self.distribuido[stat] * STAT_POINT_VALUE[stat]
-			pyxel.text(8, 36 + idx * 10, f"{cursor} {LABELS[stat]}: {self.distribuido[stat]} (+{ganho})", cor)
+			pyxel.text(16, 72 + idx * 20, f"{cursor} {LABELS[stat]}: {self.distribuido[stat]} (+{ganho})", cor)
 
-		pyxel.text(8, 100, "LEFT/RIGHT: ajustar", 6)
-		pyxel.text(8, 108, "ENTER/Z: confirmar", 6)
+		pyxel.text(16, 200, "LEFT/RIGHT: ajustar", 6)
+		pyxel.text(16, 216, "ENTER/Z: confirmar", 6)

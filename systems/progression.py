@@ -94,26 +94,53 @@ def _referencias_por_onda() -> dict:
 def arredondar_atributo(valor: float, minimo: int) -> int:
 	return max(minimo, int(floor(valor + 0.5)))
 
-
 def gerar_encontro(wave_number: int, rng=None) -> dict:
-	dados = dados_encontro(wave_number, rng)
-	base = _interpolar(_referencias_por_onda(), wave_number)
-	modificador = ENCOUNTER_CATEGORY_MODIFIERS[dados["category"]]
-	arquetipo = ARCHETYPE_DEFINITIONS[dados["archetype"]]
-	stats = {}
-	for stat, valor in base.items():
-		valor_modificado = valor * modificador.get(stat, 1.0)
-		if stat == "speed":
-			valor_modificado += arquetipo["speed"]
-		else:
-			valor_modificado *= arquetipo.get(stat, 1.0)
-		limite = 1 if stat in ("hp", "atk", "speed") else 0
-		stats[stat] = arredondar_atributo(valor_modificado, limite)
-	stats["max_hp"] = stats["hp"]
-	stats["xp_reward"] = XP_REWARDS_BY_ENCOUNTER[(wave_number, dados["archetype"])]
-	stats["level"] = dados["tier"]
-	stats.update(dados)
-	return stats
+    dados = dados_encontro(wave_number, rng)
+    base = _interpolar(_referencias_por_onda(), wave_number)
+
+    modificador = ENCOUNTER_CATEGORY_MODIFIERS[
+        dados["category"]
+    ]
+    arquetipo = ARCHETYPE_DEFINITIONS[
+        dados["archetype"]
+    ]
+
+    stats = {}
+
+    for stat, valor in base.items():
+        valor_modificado = valor * modificador.get(stat, 1.0)
+
+        if stat == "speed":
+            valor_modificado += arquetipo["speed"]
+        else:
+            valor_modificado *= arquetipo.get(stat, 1.0)
+
+        limite = 1 if stat in ("hp", "atk", "speed") else 0
+
+        stats[stat] = arredondar_atributo(
+            valor_modificado,
+            limite,
+        )
+
+    stats["max_hp"] = stats["hp"]
+
+    # Referencia para combinacoes que ainda nao possuem XP definido.
+    xp_padrao = min(
+        valor
+        for (onda, _), valor in XP_REWARDS_BY_ENCOUNTER.items()
+        if onda == wave_number
+    )
+
+    # Preserva o XP especifico das combinacoes ja existentes.
+    stats["xp_reward"] = XP_REWARDS_BY_ENCOUNTER.get(
+        (wave_number, dados["archetype"]),
+        xp_padrao,
+    )
+
+    stats["level"] = dados["tier"]
+    stats.update(dados)
+
+    return stats
 
 def xp_necessario(level: int) -> int:
 	return XP_BASE + (level - 1) * XP_GROWTH

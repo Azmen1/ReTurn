@@ -2,21 +2,26 @@ import pyxel
 from entities.enemy import Enemy
 from data.balance import MULTIPLICADOR_GOLPE_FORTE, TOTAL_WAVES
 from systems.combat import build_turn_order, calcular_cura, calcular_dano
+from systems.battle_visuals import BattleVisuals
 from systems.items import usar_item_do_inventario
 from systems.loot import gerar_loot
 from systems.progression import gerar_encontro, verificar_level_up
 from data.shop import recompensa_ouro
+from systems.sprites import sprite_key_for_enemy
+from systems.backgrounds import desenhar_fundo
 
 GAME_OVER = "GAME_OVER"
 LEVEL_UP = "LEVEL_UP"
 MENU = "MENU"
 
 class BattleState:
-	def __init__(self, change_state, player, wave_number=1, advance_wave=None, encounter_stats=None, finish_battle=None):
+	def __init__(self, change_state, player, wave_number=1, advance_wave=None, encounter_stats=None, finish_battle=None, sprite_library=None):
 		self.player = player
 		self.wave_number = wave_number
 		self.advance_wave = advance_wave
 		self.finish_battle = finish_battle
+		self.sprite_library = sprite_library
+		self.visuals = BattleVisuals(sprite_library)
 		self.encounter = encounter_stats or gerar_encontro(wave_number)
 		self.enemy = Enemy(self.encounter)
 		self.change_state = change_state
@@ -48,29 +53,44 @@ class BattleState:
 
 	def update(self):
 		self.atualizar_numeros_dano()
+		
+		estava_animando = self.visuals.busy
+		self.visuals.update()
 
-		if self.player.hp <= 0:
+        # Ignora entradas inclusive no frame que encerra a animacao.
+		if estava_animando or self.visuals.busy:
+			return
+
+		if self.completion_started or self.battle_result_resolved:
+			return
+
+		if not self.player.esta_vivo():
 			self.ir_para_derrota()
 			return
 
-		if self.enemy.hp <= 0:
+		if not self.enemy.esta_vivo():
 			self.ir_para_vitoria()
-			return
-
-		if not self.player.esta_vivo() or not self.enemy.esta_vivo():
 			return
 
 		if self.waiting_player_action:
 			if self.waiting_item_menu:
 				self.update_item_menu()
-				return
-			self.update_player_action_menu()
+			else:
+				self.update_player_action_menu()
+			
 			return
 
 		if pyxel.btnp(pyxel.KEY_SPACE) and not self.round_active:
 			self.iniciar_rodada()
 
 	def iniciar_rodada(self):
+		if (
+			self.visuals.busy
+			or self.round_active
+			or self.completion_started
+			or self.battle_result_resolved
+		):
+			return
 		self.round_number += 1
 		self.rounds = self.round_number
 		self.turn_order = build_turn_order((self.player, self.enemy))
@@ -87,6 +107,12 @@ class BattleState:
 		self.processar_fila_turnos()
 
 	def processar_fila_turnos(self):
+		if (
+			self.visuals.busy
+			or self.completion_started
+			or self.battle_result_resolved
+		):
+			return
 		nomes = {
 			self.player: "PLAYER",
 			self.enemy: "ENEMY",
@@ -110,6 +136,8 @@ class BattleState:
 				return
 
 			self.executar_acao_inimigo(combatente, alvo, nomes)
+			if self.visuals.busy:
+				return
 			if not self.player.esta_vivo():
 				self.round_active = False
 				self.waiting_player_action = False
@@ -133,6 +161,7 @@ class BattleState:
 		if acao == "DEFENDER":
 			inimigo.defendendo = True
 			self.registrar_log("ENEMY entrou em DEFESA")
+			self.visuals.start_defense(inimigo)
 		elif acao == "PREPARAR":
 			pass
 		elif acao == "RECOMPOR":
@@ -148,26 +177,105 @@ class BattleState:
 			self.enemy_offensive_actions += 1
 			self.executar_ataque(inimigo, alvo, nomes)
 		inimigo.registrar_acao(acao)
+		if self.visuals.busy:
+			self.visuals.event.callback = self._continuar_apos_acao_inimigo
 
-	def executar_ataque(self, atacante, alvo, nomes, multiplicador_ataque=1.0):
-		contra_ataque = getattr(atacante, "contra_ataque", False)
-		dano = calcular_dano(atacante, alvo, multiplicador_ataque)
+	def _continuar_apos_acao_inimigo(self):
+		if not self.player.esta_vivo():
+			self.round_active = False
+			self.waiting_player_action = False
+			self.ir_para_derrota()
+			return
+		if not self.enemy.esta_vivo():
+			self.round_active = False
+			self.waiting_player_action = False
+			self.ir_para_vitoria()
+			return
+		self.turn_index += 1
+		self.processar_fila_turnos()
+
+	def executar_ataque(
+        self,
+        atacante,
+        alvo,
+        nomes,
+        multiplicador_ataque=1.0,
+    ):
+		if (
+            self.visuals.busy
+            or not atacante.esta_vivo()
+            or not alvo.esta_vivo()
+        ):
+			return
+
+		hp_antes = alvo.hp
+
+        # Capturar antes de calcular_dano consumir o contra-ataque.
+		contra_ataque = getattr(
+            atacante,
+            "contra_ataque",
+            False,
+        )
+
+		dano = calcular_dano(
+            atacante,
+            alvo,
+            multiplicador_ataque,
+        )
+
 		if alvo is self.player:
 			self.damage_received += dano
-		self.adicionar_numero_dano(alvo, dano)
-
+	
 		if multiplicador_ataque > 1.0 and dano > 0:
 			verbo = "GOLPE FORTE"
 		else:
-			verbo = "contra-atacou" if contra_ataque and dano > 0 else "atacou"
-		self.registrar_log(f"{nomes[atacante]} {verbo} {nomes[alvo]} ({dano})")
-		if not alvo.esta_vivo():
-			self.registrar_log(f"{nomes[alvo]} DERROTADO")
+			verbo = (
+                "contra-atacou"
+                if contra_ataque and dano > 0
+                else "atacou"
+            )
+
+		self.registrar_log(
+            f"{nomes[atacante]} {verbo} {nomes[alvo]} ({dano})"
+        )
+
+		action = (
+            "strong"
+            if (
+                multiplicador_ataque > 1
+                or (contra_ataque and atacante is self.player)
+            )
+            else "attack"
+        )
+
+		self.visuals.start_attack(
+            atacante,
+            alvo,
+            dano,
+            action,
+            hp_antes,
+            on_impact=lambda: self.adicionar_numero_dano(
+                alvo,
+                dano,
+            ),
+            on_defeat=lambda: self.registrar_log(
+                f"{nomes[alvo]} DERROTADO"
+            ),
+        )
 
 	def adicionar_numero_dano(self, alvo, dano):
-		x = 36 if alvo is self.player else 118
-		y = 25 if alvo is self.player else 25
-		self.damage_numbers.append({"x": x, "y": y, "valor": dano, "tempo": 30})
+		x, y = (
+            (64, 108)
+            if alvo is self.player
+            else (248, 50)
+        )
+
+		self.damage_numbers.append({
+            "x": x,
+            "y": y,
+            "valor": dano,
+            "tempo": 30,
+        })
 
 	def atualizar_numeros_dano(self):
 		for numero in self.damage_numbers:
@@ -233,6 +341,8 @@ class BattleState:
 			self.usar_item_selecionado()
 
 	def executar_acao_player(self, action_index):
+		if self.visuals.busy or not self.waiting_player_action:
+			return
 		nomes = {
 			self.player: "PLAYER",
 			self.enemy: "ENEMY",
@@ -243,6 +353,9 @@ class BattleState:
 			self.turn_actions += 1
 			self.offensive_actions += 1
 			self.executar_ataque(self.player, self.enemy, nomes)
+			if self.visuals.busy:
+				self.visuals.event.callback = self.ir_para_vitoria if not self.enemy.esta_vivo() else self.consumir_turno_player
+				return
 			if not self.enemy.esta_vivo():
 				self.waiting_player_action = False
 				self.round_active = False
@@ -255,7 +368,15 @@ class BattleState:
 			self.player_actions += 1
 			self.turn_actions += 1
 			self.player.defendendo = True
+
 			self.registrar_log("PLAYER entrou em DEFESA")
+
+			self.visuals.start_defense(
+				self.player,
+				self.consumir_turno_player,
+			)
+
+			return
 		elif action_index == 3:  # FUGIR
 			self.player_actions += 1
 			self.turn_actions += 1
@@ -290,23 +411,53 @@ class BattleState:
 			self.registrar_log("INVENTARIO VAZIO")
 
 	def usar_item_selecionado(self):
+		if self.visuals.busy or not self.waiting_player_action:
+			return
 		if not self.player.inventory:
 			self.waiting_item_menu = False
 			return
 
-		index = self.selected_item_index % len(self.player.inventory)
-		item = self.player.inventory[index]
+		index = (
+            self.selected_item_index
+            % len(self.player.inventory)
+        )
 
-		ok, mensagem, _ = usar_item_do_inventario(self.player, item)
-		if not ok:
-			self.registrar_log(mensagem)
-			return
+		item = self.player.inventory[index]
+		hp_antes = self.player.hp
+
+		ok, mensagem, efeito = usar_item_do_inventario(
+            self.player,
+            item,
+        )
+
 		self.registrar_log(mensagem)
 
+		if not ok:
+			return
+
 		self.waiting_item_menu = False
+		self.waiting_player_action = False
 		self.player_actions += 1
 		self.item_uses += 1
-		#self.consumir_turno_player()
+
+		# O item continua sem consumir o turno.
+		concluir = lambda: setattr(
+			self,
+            "waiting_player_action",
+            True,
+        )
+
+		if self.player.hp > hp_antes:
+			self.visuals.start_heal(
+				self.player,
+				hp_antes,
+				concluir,
+			)
+		else:
+			self.visuals.start_feedback(
+				self.player,
+				concluir,
+			)
 
 	def consumir_turno_player(self):
 		self.waiting_player_action = False
@@ -315,9 +466,14 @@ class BattleState:
 		self.processar_fila_turnos()
 
 	def ir_para_vitoria(self):
+		if self.visuals.busy:
+			return
 		if self.completion_started or not self.player.esta_vivo() or self.enemy.esta_vivo():
 			return
 		self.completion_started = True
+		self.round_active = False
+		self.waiting_player_action = False
+		self.waiting_item_menu = False
 		payload = self.resolver_recompensa_vitoria()
 		niveis_subidos = verificar_level_up(self.player)
 		payload.update({
@@ -345,6 +501,8 @@ class BattleState:
 		self.concluir_onda(payload)
 
 	def ir_para_derrota(self):
+		if self.visuals.busy:
+			return
 		if self.battle_result_resolved:
 			return
 		self.battle_result_resolved = True
@@ -387,79 +545,136 @@ class BattleState:
 	def estado_inimigo(self):
 		if self.enemy.defendendo:
 			return "GUARDA ATIVA"
-		return ""
+		return
+
+	def desenhar_arena(self):
+		if self.sprite_library is None:
+			return
+
+		poses = (
+			(self.player, "player", 64, 160, 1),
+			(
+				self.enemy,
+				sprite_key_for_enemy(self.enemy),
+				248,
+				102,
+				-1,
+			),
+		)
+
+		for entity, key, x, y, facing in poses:
+			action, frame, shift = self.visuals.animation(
+				entity,
+				key,
+				facing,
+			)
+
+			visible, drop = self.visuals.appearance(entity)
+
+			if visible:
+				self.sprite_library.draw(
+					key,
+					action,
+					frame,
+					x + shift,
+					y + drop,
+					facing,
+				)
+
+			effect = self.visuals.effect(entity)
+
+			if effect == "impact":
+				pyxel.line(
+					x - 9, y - 36,
+					x + 9, y - 18,
+					10,
+				)
+				pyxel.line(
+					x - 9, y - 18,
+					x + 9, y - 36,
+					7,
+				)
+
+			elif effect in ("heal", "feedback"):
+				color = 11 if effect == "heal" else 10
+				radius = 12 + self.visuals.clock % 8
+
+				pyxel.circb(
+					x,
+					y - 25,
+					radius,
+					color,
+				)
+
+			if visible and (
+				effect == "defense"
+				or getattr(entity, "defendendo", False)
+			):
+				pyxel.rectb(
+					x - 20,
+					y - 40,
+					40,
+					36,
+					12,
+				)
 
 	def draw(self):
-		pyxel.cls(1)
-		pyxel.text(56, 8, "BATTLE", 7)
-		pyxel.text(82, 8, f"ONDA: {self.wave_number}/{TOTAL_WAVES} T{self.enemy.tier}", 10)
-		'''
-		if not self.round_active and not self.waiting_player_action:
-			pyxel.text(8, 14, "SPACE: NEXT ROUND", 6)
-		else:
-			pyxel.text(8, 14, "ARROWS + ENTER/Z", 6)
-'''
-		pyxel.text(8, 20, "PLAYER", 10)
-		self.desenhar_barra_hp(8, 28, 55, self.player.hp, self.player.max_hp, 11)
-		pyxel.text(8, 37, f"HP: {self.player.hp}/{self.player.max_hp}", 7)
+		desenhar_fundo("batalha")
+		pyxel.text(10, 8, "BATALHA", 10)
+		pyxel.text(205, 8, f"ONDA {self.wave_number}/{TOTAL_WAVES} T{self.enemy.tier}", 10)
+		pyxel.text(10, 24, self.enemy.name, 8)
+		pyxel.text(10, 36, f"NIVEL {self.enemy.level}  {self.enemy.category}", 7)
+		self.desenhar_barra_hp(10, 48, 120, self.visuals.hp(self.enemy, self.enemy.hp), self.enemy.max_hp, 8)
+		pyxel.text(10, 61, f"HP {self.visuals.hp(self.enemy, self.enemy.hp)}/{self.enemy.max_hp}", 7)
+		pyxel.text(196, 126, "PLAYER", 10)
+		self.desenhar_barra_hp(196, 140, 114, self.visuals.hp(self.player, self.player.hp), self.player.max_hp, 11)
+		pyxel.text(196, 153, f"HP {self.visuals.hp(self.player, self.player.hp)}/{self.player.max_hp}", 7)
+		pyxel.text(196, 164, f"NIVEL {self.player.level}  OURO {self.player.gold}", 7)
 		bonus_atk = sum(getattr(item, "bonus_atk", 0) for item in self.player.equipamentos.values())
 		bonus_defesa = sum(getattr(item, "bonus_defesa", 0) for item in self.player.equipamentos.values())
-		texto_atk = f"ATK: {self.player.atk} +{bonus_atk}" if bonus_atk else f"ATK: {self.player.atk}"
-		texto_defesa = f"DEF: {self.player.def_} +{bonus_defesa}" if bonus_defesa else f"DEF: {self.player.def_}"
-		pyxel.text(8, 45, texto_atk, 7)
-		pyxel.text(8, 53, texto_defesa, 7)
-		pyxel.text(8, 61, f"SPD: {self.player.speed}", 7)
-
-		pyxel.text(90, 12, self.enemy.name, 8)
-		pyxel.text(90, 20, f"{self.enemy.category} {self.enemy.archetype}", 8)
-		self.desenhar_barra_hp(90, 28, 55, self.enemy.hp, self.enemy.max_hp, 8)
-		pyxel.text(90, 37, f"HP: {self.enemy.hp}/{self.enemy.max_hp}", 7)
-		pyxel.text(90, 45, f"ATK: {self.enemy.atk}", 7)
-		pyxel.text(90, 53, f"DEF: {self.enemy.def_}", 7)
-		pyxel.text(90, 61, f"SPD: {self.enemy.speed}", 7)
-		pyxel.text(90, 77, self.estado_inimigo(), 6)
-
+		pyxel.text(196, 176, f"ATK {self.player.atk + bonus_atk}  DEF {self.player.def_ + bonus_defesa}  SPD {self.player.speed}", 7)
+		self.desenhar_arena()
 		for numero in self.damage_numbers:
 			pyxel.text(numero["x"], numero["y"], f"-{numero['valor']}", 8)
-
-		for idx, line in enumerate(self.battle_log[-4:]):
-			pyxel.text(8, 78 + idx * 8, line, 7)
-
-		if self.waiting_player_action:
+		for idx, line in enumerate(self.battle_log[-1:]):
+			pyxel.text(10, 186, line[:74], 7)
+		if self.waiting_player_action and not self.visuals.busy:
 			if self.waiting_item_menu:
-				pyxel.rect(4, 68, 152, 48, 0)
-				pyxel.rectb(4, 68, 152, 48, 7)
-				pyxel.text(70, 72, "ITENS", 10)
+				pyxel.rect(8, 194, 304, 44, 0)
+				pyxel.rectb(8, 194, 304, 44, 7)
+				pyxel.text(18, 198, "ITENS", 10)
+				pyxel.text(218, 198, f"OURO: {self.player.gold}", 10)
 				if not self.player.inventory:
-					pyxel.text(68, 88, "(VAZIO)", 5)
+					pyxel.text(130, 216, "VAZIO", 5)
 				else:
 					inicio = (self.selected_item_index // self.items_per_page) * self.items_per_page
 					fim = inicio + self.items_per_page
 					for idx, item in enumerate(self.player.inventory[inicio:fim], start=inicio):
 						cursor = ">" if idx == self.selected_item_index else " "
-						color = 10 if idx == self.selected_item_index else 7
-						y = 82 + (idx - inicio) * 9
-						pyxel.rectb(12, y, 136, 8, color)
-						if item.tipo == "arma":
-							resumo = f"ATK+{item.bonus_atk}"
-						elif item.tipo == "armadura":
-							resumo = f"DEF+{item.bonus_defesa}"
-						elif item.percentual_cura is not None:
-							resumo = f"CURA {int(item.percentual_cura * 100)}%/{calcular_cura(item, self.player)}"
-						else:
-							resumo = f"{item.habilidade or item.tipo}:{item.valor}"
-						pyxel.text(17, y + 1, f"{cursor}{item.nome} {resumo}", color)
-					pyxel.text(112, 110, f"{inicio + 1}-{min(fim, len(self.player.inventory))}/{len(self.player.inventory)}", 6)
-				pyxel.text(58, 110, "ESC/X: VOLTAR", 6)
+						pyxel.text(18, 210 + (idx - inicio) * 9, f"{cursor}{item.nome[:22]}", 10 if idx == self.selected_item_index else 7)
+					item = self.player.inventory[self.selected_item_index]
+					if item.tipo == "arma":
+						resumo = f"ATK +{item.bonus_atk}"
+					elif item.tipo == "armadura":
+						resumo = f"DEF +{item.bonus_defesa}"
+					elif item.tipo == "cura" or item.habilidade == "cura":
+						resumo = f"CURA +{calcular_cura(item, self.player)} HP"
+					elif item.tipo == "buff_atk" or item.habilidade == "buff_atk":
+						resumo = f"ATK +{item.valor}"
+					elif item.tipo == "buff_defesa" or item.habilidade == "buff_defesa":
+						resumo = f"DEF +{item.valor}"
+					else:
+						resumo = item.tipo
+					pyxel.text(178, 210, resumo[:18], 10)
+				pyxel.text(238, 232, "ESC: VOLTAR", 6)
 			else:
-				pyxel.rect(4, 68, 152, 48, 0)
-				pyxel.rectb(4, 68, 152, 48, 7) #borda branca das opções de ação
-				pyxel.text(72, 72, "ACAO", 10)
+				pyxel.rect(8, 194, 304, 44, 0)
+				pyxel.rectb(8, 194, 304, 44, 7)
 				for idx, option in enumerate(self.action_options):
 					color = 10 if idx == self.selected_action else 7
 					column = idx % 2
 					row = idx // 2
-					x = 10 + column * 75
-					y = 80 + row * 18
-					pyxel.rectb(x, y, 68, 15, color)
-					pyxel.text(x + 5, y + 4, option, color)
+					x = 30 + column * 145
+					y = 204 + row * 17
+					pyxel.rectb(x, y, 130, 12, color)
+					pyxel.text(x + 8, y + 3, option, color)

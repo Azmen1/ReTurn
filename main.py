@@ -9,8 +9,10 @@ from scenes.gamer_over import GameOverState, VictoryState, WaveCompleteState
 from scenes.level_up import LevelUpState
 from scenes.shop import ShopState
 from systems.shop import ShopSession
+from systems.sprites import SpriteLibrary
 from data.balance import RECOVERY_PERCENT, TOTAL_WAVES, WAVE_TIER_SIZE
 from data.shop import SHOP_WAVES
+from systems.backgrounds import carregar_fundos
 
 MENU = "MENU"
 BATTLE = "BATTLE"
@@ -48,8 +50,12 @@ class App:
 		self.pending_state = None
 		self.pending_payload = None
 		self.transition_frame = 0
+		self.sprite_library = None
 
-		pyxel.init(160, 120, title="ReTurn", display_scale=8)
+		pyxel.init(320, 240, title="ReTurn", display_scale=4, quit_key=pyxel.KEY_NONE)
+		self.sprite_library = SpriteLibrary()
+		carregar_fundos()
+		self.legacy_canvas = pyxel.Image(160, 120)
 		pyxel.run(self.update, self.draw)
 
 	def criar_batalha(self, payload=None):
@@ -65,6 +71,7 @@ class App:
 			self.wave_number,
 			self.finalizar_onda,
 			finish_battle=self.registrar_derrota,
+			sprite_library=self.sprite_library,
 		)
 
 	def criar_resultado_onda(self, payload=None):
@@ -76,17 +83,57 @@ class App:
 		return WaveCompleteState(self.change_state, payload)
 
 	def criar_loja(self, payload=None):
+		if payload is not None and not isinstance(payload, dict):
+			return self.current_state
+
 		payload = payload or {}
-		wave = int(payload["shop_wave"]) if "shop_wave" in payload else self.wave_number
-		if wave not in SHOP_WAVES or self.campaign_completed or self.wave_number != wave:
-			return getattr(self, "current_state", None)
+		wave = payload.get("shop_wave", self.wave_number)
+
+		if (
+			type(wave) is not int
+			or wave not in SHOP_WAVES
+			or wave != self.wave_number
+			or self.match_closed
+			or self.campaign_completed
+			or not self.player.esta_vivo()
+			or self.batalha_suspensa is not None
+		):
+			return self.current_state
+
 		session = self.shop_sessions.get(wave)
+
+		if session is not None and session.closed:
+			return self.current_state
+
+		if isinstance(self.current_state, ShopState):
+			return self.current_state
+
+		if not isinstance(self.current_state, WaveCompleteState):
+			return self.current_state
+
+		resultado = self.current_state.payload
+
+		if (
+			not resultado.get("finalizado")
+			or not resultado.get("abrir_loja")
+			or resultado.get("wave") != wave - 1
+			or resultado.get("shop_wave") != wave
+		):
+			return self.current_state
+
 		if session is None:
-			session = ShopSession(wave, self.purchased_shop_limits)
+			session = ShopSession(
+				wave,
+				self.purchased_shop_limits,
+			)
 			self.shop_sessions[wave] = session
-		elif session.closed:
-			return getattr(self, "current_state", None)
-		return ShopState(self.change_state, self.player, session, self.registrar_transacao)
+
+		return ShopState(
+			self.change_state,
+			self.player,
+			session,
+			self.registrar_transacao,
+		)
 
 	def registrar_transacao(self, tipo, item_id, quantidade, preco, loja):
 		self.economy_transactions.append({
@@ -141,7 +188,7 @@ class App:
 			self.player.hp = min(self.player.max_hp, self.player.hp + cura)
 			payload["hp_recovered"] = self.player.hp - antes
 		self.wave_number += 1
-		if self.wave_number in (5, 10, 15, 20):
+		if self.wave_number in SHOP_WAVES:
 			payload["abrir_loja"] = True
 			payload["shop_wave"] = self.wave_number
 		payload["finalizado"] = True
@@ -223,35 +270,66 @@ class App:
 	def update(self):
 		if self.transition_frame:
 			self.transition_frame += 1
+
 			if self.transition_frame == TRANSITION_MIDDLE:
-				self.current_state = self.state_classes[self.pending_state](self.pending_payload)
+				self.current_state = self.state_classes[
+					self.pending_state
+				](self.pending_payload)
+
 			if self.transition_frame >= TRANSITION_FRAMES:
 				self.transition_frame = 0
 				self.pending_state = None
 				self.pending_payload = None
+
 			return
 
-		if isinstance(self.current_state, MenuState) and pyxel.btnp(pyxel.KEY_SPACE):
-			if self.batalha_suspensa is None:
-				self.reiniciar_partida()
-			self.change_state(BATTLE)
+		if isinstance(self.current_state, MenuState):
+			self.current_state.continuar = (
+				self.batalha_suspensa is not None
+			)
 
-		if (isinstance(self.current_state, GameOverState) or isinstance(self.current_state, VictoryState)) and pyxel.btnp(pyxel.KEY_SPACE):
-			if isinstance(self.current_state, (GameOverState, VictoryState)):
+			acao = self.current_state.update()
+
+			if acao == "INICIAR":
+				if self.batalha_suspensa is None:
+					self.reiniciar_partida()
+
+				self.change_state(BATTLE)
+
+			elif acao == "SAIR":
+				pyxel.quit()
+
+			return
+
+		if isinstance(
+			self.current_state,
+			(GameOverState, VictoryState),
+		):
+			if pyxel.btnp(pyxel.KEY_SPACE):
 				self.reiniciar_partida()
-			self.change_state(MENU)
+				self.change_state(MENU)
+				return
 
 		self.current_state.update()
 
 	def draw(self):
 		self.current_state.draw()
+
+		telas_antigas = (ShopState, GameOverState, VictoryState, WaveCompleteState,)
+
+		if isinstance(self.current_state, telas_antigas):
+			self.legacy_canvas.blt(0, 0, pyxel.screen, 0, 0, 160, 120)
+
+			# Compensa a escala em torno do centro do recorte.
+			pyxel.blt(80, 60, self.legacy_canvas, 0, 0, 160, 120, scale=2)
+
 		if self.transition_frame:
 			if self.transition_frame <= TRANSITION_MIDDLE:
-				largura = 160 * self.transition_frame // TRANSITION_MIDDLE
+				largura = (320 * self.transition_frame // TRANSITION_MIDDLE)
 			else:
-				largura = 160 * (TRANSITION_FRAMES - self.transition_frame) // TRANSITION_MIDDLE
-			pyxel.rect(0, 0, largura, 120, 0)
+				largura = (320 * (TRANSITION_FRAMES - self.transition_frame) // TRANSITION_MIDDLE)
 
+			pyxel.rect(0, 0, largura, 240, 0)
 
 if __name__ == "__main__":
 	App()
