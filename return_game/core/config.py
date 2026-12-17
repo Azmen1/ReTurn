@@ -24,7 +24,7 @@ ENEMY_BASE_STATS = {
 WAVE_TIER_SIZE = 5
 TOTAL_WAVES = 20
 ENCOUNTER_SEQUENCE = ("COMUM", "COMUM", "COMUM", "ELITE", "CHEFE")
-INTERPOLATION_WAVES = (1, 6, 11, 16)
+INTERPOLATION_WAVES = (1, 6, 11, 16, 20)
 RECOVERY_PERCENT = 30
 
 ENEMY_TIER_REFERENCES = {
@@ -32,6 +32,20 @@ ENEMY_TIER_REFERENCES = {
     2: {"hp": 27, "atk": 7, "def_": 3, "speed": 4, "luck": 3},
     3: {"hp": 36, "atk": 10, "def_": 4, "speed": 5, "luck": 6},
     4: {"hp": 51, "atk": 13, "def_": 5, "speed": 6, "luck": 8},
+}
+
+ENEMY_WAVE_REFERENCES = {
+    1: ENEMY_TIER_REFERENCES[1],
+    6: ENEMY_TIER_REFERENCES[2],
+    11: ENEMY_TIER_REFERENCES[3],
+    16: ENEMY_TIER_REFERENCES[4],
+    20: {"hp": 62, "atk": 15, "def_": 6, "speed": 7, "luck": 9},
+}
+
+XP_CATEGORY_BONUS = {
+    "COMUM": 0,
+    "ELITE": 2,
+    "CHEFE": 4,
 }
 
 ENCOUNTER_CATEGORY_MODIFIERS = {
@@ -127,33 +141,6 @@ MULTIPLICADOR_CONTRA_ATAQUE = 1.5
 MULTIPLICADOR_GOLPE_FORTE = 1.75
 DANO_MINIMO = 1
 
-XP_REWARDS_BY_ENCOUNTER = {
-    (1, "BASICO"): 17,
-    (2, "BRUTO"): 18,
-    (3, "BRUTO"): 19,
-    (4, "BRUTO"): 20,
-    (5, "BRUTO"): 21,
-    (6, "GUARDIAO"): 24,
-    (7, "GUARDIAO"): 25,
-    (8, "BASICO"): 26,
-    (8, "BRUTO"): 27,
-    (9, "GUARDIAO"): 27,
-    (10, "GUARDIAO"): 29,
-    (11, "DUELISTA"): 32,
-    (12, "DUELISTA"): 33,
-    (13, "BRUTO"): 35,
-    (13, "GUARDIAO"): 34,
-    (14, "DUELISTA"): 36,
-    (15, "DUELISTA"): 38,
-    (16, "BRUTO"): 42,
-    (17, "GUARDIAO"): 41,
-    (18, "DUELISTA"): 41,
-    (19, "BRUTO"): 44,
-    (19, "DUELISTA"): 42,
-    (19, "GUARDIAO"): 42,
-    (20, "BASICO"): 44,
-}
-
 WEAPON_ITEMS = {
     "espada_curta": {
         "item_id": "espada_curta",
@@ -222,6 +209,7 @@ TOTEM_ITEMS = {
         "tipo": "totem",
         "valor": 15,
         "habilidade": "cura",
+        "percentual_cura": 0.5,
     },
     "totem_furia": {
         "item_id": "totem_furia",

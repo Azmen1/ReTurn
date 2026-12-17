@@ -141,6 +141,10 @@ class BattleStepResult:
     defeated_target: bool = False
     consumes_turn: bool = True
     ok: bool = True
+    attacker_was_defending: bool = False
+    attacker_was_countering: bool = False
+    target_was_defending: bool = False
+    target_had_counter: bool = False
 
 
 @dataclass

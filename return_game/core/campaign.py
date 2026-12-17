@@ -19,7 +19,7 @@ from return_game.core.config import (
     ELITE_PATTERNS,
     ENCOUNTER_CATEGORY_MODIFIERS,
     ENCOUNTER_SEQUENCE,
-    ENEMY_TIER_REFERENCES,
+    ENEMY_WAVE_REFERENCES,
     INTERPOLATION_WAVES,
     ITEMS,
     PATTERNS,
@@ -30,8 +30,8 @@ from return_game.core.config import (
     TOTAL_WAVES,
     WAVE_TIER_SIZE,
     XP_BASE,
+    XP_CATEGORY_BONUS,
     XP_GROWTH,
-    XP_REWARDS_BY_ENCOUNTER,
     itens_disponiveis,
     preco_venda,
 )
@@ -111,7 +111,12 @@ def _interpolar(referencias: dict[int, dict[str, int]], wave_number: int) -> dic
 
 
 def _referencias_por_onda() -> dict[int, dict[str, int]]:
-    return {wave: ENEMY_TIER_REFERENCES[calcular_tier(wave)] for wave in INTERPOLATION_WAVES}
+    return {wave: ENEMY_WAVE_REFERENCES[wave] for wave in INTERPOLATION_WAVES}
+
+
+def xp_recompensa(wave_number: int, category: str) -> int:
+    base = arredondar_atributo(15 + wave_number * 1.4, 1)
+    return base + XP_CATEGORY_BONUS.get(category, 0)
 
 
 def arredondar_atributo(valor: float, minimo: int) -> int:
@@ -135,15 +140,7 @@ def gerar_encontro(wave_number: int, rng: Any = None) -> dict[str, Any]:
         stats[stat] = arredondar_atributo(valor_modificado, limite)
 
     stats["max_hp"] = stats["hp"]
-    xp_padrao = min(
-        valor
-        for (onda, _), valor in XP_REWARDS_BY_ENCOUNTER.items()
-        if onda == wave_number
-    )
-    stats["xp_reward"] = XP_REWARDS_BY_ENCOUNTER.get(
-        (wave_number, dados["archetype"]),
-        xp_padrao,
-    )
+    stats["xp_reward"] = xp_recompensa(wave_number, dados["category"])
     stats["level"] = dados["tier"]
     stats.update(dados)
     return stats

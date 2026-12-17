@@ -12,7 +12,9 @@ from return_game.core.config import (
     MULTIPLICADOR_CONTRA_ATAQUE,
     MULTIPLICADOR_DEFENDER,
     MULTIPLICADOR_GOLPE_FORTE,
+    SHOP_CATALOG,
     TOTEM_ITEMS,
+    WAVE_TIER_SIZE,
     WEAPON_ITEMS,
     recompensa_ouro,
 )
@@ -95,7 +97,8 @@ def calcular_dano(atacante: Any, alvo: Any, multiplicador_ataque: float = 1.0) -
     estava_defendendo = getattr(alvo, "defendendo", False)
     dano_aplicado = aplicar_dano(alvo, dano)
 
-    # O bônus vale para um ataque e não se acumula.
+    # Atacar encerra a postura de guarda e consome o bônus de contra-ataque.
+    atacante.defendendo = False
     atacante.contra_ataque = False
 
     if estava_defendendo:
@@ -120,7 +123,7 @@ def equipar_item(player: Player, item: Item) -> tuple[bool, str]:
     player.equipamentos[slot] = item
     if anterior is not None:
         player.inventory.append(anterior)
-    return True, f"PLAYER equipou {item.nome}"
+    return True, f"JOGADOR equipou {item.nome}"
 
 
 def desequipar_item(player: Player, slot: str) -> tuple[bool, str]:
@@ -131,7 +134,7 @@ def desequipar_item(player: Player, slot: str) -> tuple[bool, str]:
         return False, "SLOT VAZIO"
     player.equipamentos[slot] = None
     player.inventory.append(item)
-    return True, f"PLAYER desequipou {item.nome}"
+    return True, f"JOGADOR desequipou {item.nome}"
 
 
 def aplicar_consumivel(player: Player, item: Item) -> tuple[bool, str, dict[str, Any]]:
@@ -140,13 +143,13 @@ def aplicar_consumivel(player: Player, item: Item) -> tuple[bool, str, dict[str,
         if cura <= 0:
             return False, "SEM HP PARA RECUPERAR", {"tipo": "cura", "valor": 0}
         player.hp += cura
-        return True, f"PLAYER usou {item.nome} (+{cura} HP)", {"tipo": "cura", "valor": cura}
+        return True, f"JOGADOR usou {item.nome} (+{cura} HP)", {"tipo": "cura", "valor": cura}
 
     if item.tipo == "buff_atk" or (item.tipo == "totem" and item.habilidade == "buff_atk"):
         player.atk += int(item.valor)
         return (
             True,
-            f"PLAYER usou {item.nome} (+{item.valor} ATK)",
+            f"JOGADOR usou {item.nome} (+{item.valor} ATQ)",
             {"tipo": "buff_atk", "valor": int(item.valor)},
         )
 
@@ -154,7 +157,7 @@ def aplicar_consumivel(player: Player, item: Item) -> tuple[bool, str, dict[str,
         player.def_ += int(item.valor)
         return (
             True,
-            f"PLAYER usou {item.nome} (+{item.valor} DEF)",
+            f"JOGADOR usou {item.nome} (+{item.valor} DEF)",
             {"tipo": "buff_defesa", "valor": int(item.valor)},
         )
 
@@ -175,36 +178,52 @@ def usar_item_do_inventario(player: Player, item: Item) -> tuple[bool, str, dict
     return ok, mensagem, efeito
 
 
+def _filtrar_loot_por_tier(catalogo: dict[str, dict[str, Any]], max_shop_wave: int) -> list[dict[str, Any]]:
+    elegiveis = []
+    for item_id, dados in catalogo.items():
+        oferta = SHOP_CATALOG.get(item_id, {})
+        if oferta.get("limite_partida"):
+            continue
+        if oferta.get("primeira_loja", 1) <= max_shop_wave:
+            elegiveis.append(dados)
+    return elegiveis
+
+
 def gerar_loot(enemy: Enemy, player: Player | None = None, rng: Any = None) -> tuple[list[Item], int]:
-    """Gera itens e XP obtidos ao derrotar um inimigo."""
+    """Gera itens (filtrados pelo tier da onda) e XP obtidos ao derrotar um inimigo."""
     rng = random if rng is None else rng
     luck = int(getattr(player if player is not None else enemy, "luck", 0))
-    nivel = int(getattr(enemy, "level", 1))
+    tier = max(1, int(getattr(enemy, "tier", getattr(enemy, "level", 1))))
+    max_shop_wave = tier * WAVE_TIER_SIZE
+
     xp = int(getattr(enemy, "xp_reward", 0))
     if xp <= 0:
         xp = max(
             1,
-            8 + (nivel * 4) + int(getattr(enemy, "atk", 0)) + int(getattr(enemy, "def_", 0)) // 2,
+            8 + (tier * 4) + int(getattr(enemy, "atk", 0)) + int(getattr(enemy, "def_", 0)) // 2,
         )
 
     itens: list[Item] = []
 
-    chance_pocao = min(85, 35 + (nivel * 8) + (luck * 3))
+    chance_pocao = min(85, 35 + (tier * 8) + (luck * 3))
     if rng.randint(1, 100) <= chance_pocao:
         itens.append(Item(**CONSUMABLE_ITEMS["pocao"]))
 
-    chance_extra = min(40, max(0, (nivel - 2) * 12))
+    chance_extra = min(40, max(0, (tier - 2) * 12))
     if rng.randint(1, 100) <= chance_extra:
         itens.append(Item(**CONSUMABLE_ITEMS["pocao_grande"]))
 
-    chance_equipamento = min(55, 10 + (nivel * 8) + (luck * 2))
-    if rng.randint(1, 100) <= chance_equipamento:
-        catalogo = WEAPON_ITEMS if rng.randint(0, 1) == 0 else ARMOR_ITEMS
-        itens.append(Item(**rng.choice(list(catalogo.values()))))
+    armas = _filtrar_loot_por_tier(WEAPON_ITEMS, max_shop_wave)
+    armaduras = _filtrar_loot_por_tier(ARMOR_ITEMS, max_shop_wave)
+    chance_equipamento = min(55, 10 + (tier * 8) + (luck * 2))
+    if (armas or armaduras) and rng.randint(1, 100) <= chance_equipamento:
+        opcoes = armas if (armas and (not armaduras or rng.randint(0, 1) == 0)) else armaduras
+        itens.append(Item(**rng.choice(opcoes)))
 
-    chance_totem = min(35, max(0, (nivel - 1) * 8 + luck))
-    if rng.randint(1, 100) <= chance_totem:
-        itens.append(Item(**rng.choice(list(TOTEM_ITEMS.values()))))
+    totens = _filtrar_loot_por_tier(TOTEM_ITEMS, max_shop_wave)
+    chance_totem = min(35, max(0, (tier - 1) * 8 + luck))
+    if totens and rng.randint(1, 100) <= chance_totem:
+        itens.append(Item(**rng.choice(totens)))
 
     return itens, xp
 
@@ -232,7 +251,7 @@ class BattleEngine:
         self.turn_order: list[Any] = []
         self.turn_index = 0
         self.round_active = False
-        self.battle_log: list[str] = ["SPACE: NEXT ROUND"]
+        self.battle_log: list[str] = ["ENTER/ESPACO: PROXIMA RODADA"]
 
         self.victory_resolved = False
         self.player_actions = 0
@@ -256,7 +275,7 @@ class BattleEngine:
         self.battle_log.append(mensagem)
 
     def _nome(self, combatente: Any) -> str:
-        return "PLAYER" if combatente is self.player else "ENEMY"
+        return "JOGADOR" if combatente is self.player else "INIMIGO"
 
     def start_round(self) -> list[Any]:
         if self.round_active or not self.player.esta_vivo() or not self.enemy.esta_vivo():
@@ -267,7 +286,7 @@ class BattleEngine:
         self.turn_index = 0
         self.round_active = True
         ordem = " -> ".join(self._nome(c) for c in self.turn_order)
-        self.battle_log = [f"ROUND {self.round_number}", f"ORDER: {ordem}"]
+        self.battle_log = [f"RODADA {self.round_number}", f"ORDEM: {ordem}"]
         return self.turn_order
 
     def next_actor(self) -> Player | Enemy | None:
@@ -290,7 +309,7 @@ class BattleEngine:
     def end_round(self) -> None:
         self.round_active = False
         if self.player.esta_vivo() and self.enemy.esta_vivo():
-            self.registrar_log("SPACE: NEXT ROUND")
+            self.registrar_log("ENTER/ESPACO: PROXIMA RODADA")
 
     def _resolve_attack(
         self,
@@ -302,7 +321,10 @@ class BattleEngine:
             return BattleStepResult(kind="noop", actor=atacante, target=alvo, ok=False)
 
         hp_antes = alvo.hp
-        contra_ataque = getattr(atacante, "contra_ataque", False)
+        attacker_was_defending = bool(getattr(atacante, "defendendo", False))
+        contra_ataque = bool(getattr(atacante, "contra_ataque", False))
+        target_was_defending = bool(getattr(alvo, "defendendo", False))
+        target_had_counter = bool(getattr(alvo, "contra_ataque", False))
         dano = calcular_dano(atacante, alvo, multiplicador_ataque)
 
         if alvo is self.player:
@@ -336,6 +358,10 @@ class BattleEngine:
             defeated_target=not alvo.esta_vivo(),
             consumes_turn=True,
             ok=True,
+            attacker_was_defending=attacker_was_defending,
+            attacker_was_countering=contra_ataque,
+            target_was_defending=target_was_defending,
+            target_had_counter=target_had_counter,
         )
 
     def player_attack(self) -> BattleStepResult:
@@ -345,10 +371,23 @@ class BattleEngine:
         return self._resolve_attack(self.player, self.enemy)
 
     def player_defend(self) -> BattleStepResult:
+        if self.player.defendendo:
+            msg = "JOGADOR JA ESTA EM DEFESA"
+            self.registrar_log(msg)
+            return BattleStepResult(
+                kind="noop",
+                actor=self.player,
+                target=self.player,
+                hp_before=self.player.hp,
+                hp_after=self.player.hp,
+                message=msg,
+                consumes_turn=False,
+                ok=False,
+            )
         self.player_actions += 1
         self.turn_actions += 1
         self.player.defendendo = True
-        msg = "PLAYER entrou em DEFESA"
+        msg = "JOGADOR entrou em DEFESA"
         self.registrar_log(msg)
         return BattleStepResult(
             kind="defense",
@@ -373,7 +412,7 @@ class BattleEngine:
         chance = self.calcular_chance_fuga()
         sucesso = self.rng.randint(1, 100) <= chance
         if sucesso:
-            msg = f"PLAYER conseguiu FUGIR ({chance}%)"
+            msg = f"JOGADOR conseguiu FUGIR ({chance}%)"
             self.registrar_log(msg)
             return BattleStepResult(
                 kind="fled",
@@ -385,7 +424,7 @@ class BattleEngine:
             )
         self.player_actions += 1
         self.turn_actions += 1
-        msg = f"PLAYER falhou ao FUGIR ({chance}%)"
+        msg = f"JOGADOR falhou ao FUGIR ({chance}%)"
         self.registrar_log(msg)
         return BattleStepResult(
             kind="flee_failed",
@@ -444,7 +483,7 @@ class BattleEngine:
 
         if acao == "DEFENDER":
             inimigo.defendendo = True
-            msg = "ENEMY entrou em DEFESA"
+            msg = "INIMIGO entrou em DEFESA"
             self.registrar_log(msg)
             result = BattleStepResult(
                 kind="defense",
@@ -455,7 +494,7 @@ class BattleEngine:
                 message=msg,
             )
         elif acao == "PREPARAR":
-            msg = "ENEMY PREPAROU GOLPE FORTE"
+            msg = "INIMIGO PREPAROU GOLPE FORTE"
             self.registrar_log(msg)
             result = BattleStepResult(
                 kind="prepare",
@@ -467,7 +506,7 @@ class BattleEngine:
             )
         elif acao == "RECOMPOR":
             inimigo.recompor()
-            msg = "ENEMY RECOMPONDO"
+            msg = "INIMIGO RECOMPONDO"
             self.registrar_log(msg)
             result = BattleStepResult(
                 kind="recover",
@@ -513,7 +552,7 @@ class BattleEngine:
             self.victory_resolved = True
 
             for item in itens:
-                self.registrar_log(f"LOOT: {item.nome}")
+                self.registrar_log(f"ITEM: {item.nome}")
             self.registrar_log(f"XP +{xp}")
             self.registrar_log(f"OURO +{gold}")
             niveis_subidos = verificar_level_up(self.player)

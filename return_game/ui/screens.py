@@ -1,4 +1,4 @@
-"""Telas secundárias em Pyxel: Menu, Loja, Level Up, Onda Concluída, Game Over e Vitória."""
+"""Telas secundárias em Pyxel (todas em 320x240 nativo): Menu, Loja, Level Up, Onda Concluída, Game Over e Vitória."""
 
 import textwrap
 import pyxel
@@ -16,12 +16,22 @@ from return_game.core.config import (
     SHOP_CATALOG,
     STAT_POINT_VALUE,
     STATS_DISPONIVEIS,
+    TOTAL_WAVES,
     itens_disponiveis,
     preco_venda,
 )
 from return_game.core.models import Item, MatchSummary, Player, WaveOutcome
 from return_game.ui.assets import desenhar_fundo
-from return_game.ui.visuals import painel, pressionou, texto_centralizado
+from return_game.ui.visuals import (
+    cancelou,
+    confirmou,
+    moveu_baixo,
+    moveu_cima,
+    moveu_direita,
+    moveu_esquerda,
+    painel,
+    texto_centralizado,
+)
 
 
 PAGINAS_REGRAS = (
@@ -38,7 +48,7 @@ PAGINAS_REGRAS = (
     (
         "COMBATE",
         (
-            "SPACE: iniciar a rodada. SETAS: escolher acao. ENTER ou SPACE: confirmar.",
+            "ENTER/ESPACO/Z: iniciar rodada e confirmar. SETAS: escolher acao.",
             "Maior velocidade age primeiro; sorte desempata.",
             "ATACAR causa dano. DEFENDER reduz o proximo golpe e fortalece seu ataque seguinte.",
             "ITEM usa ou equipa sem gastar o turno. ESC ou X fecha o inventario.",
@@ -49,14 +59,14 @@ PAGINAS_REGRAS = (
         "LOJA E PROGRESSO",
         (
             "LOJA: ESQUERDA/DIREITA troca de aba. CIMA/BAIXO seleciona um item.",
-            "ENTER, SPACE ou Z confirma. C fecha a loja e inicia a batalha contra o chefe.",
-            "LEVEL UP: CIMA/BAIXO escolhe o atributo; ESQUERDA/DIREITA distribui pontos. ENTER, SPACE ou Z confirma depois de usar todos.",
-            "RESULTADOS: SPACE continua; ESQUERDA/DIREITA muda a pagina dos itens recebidos.",
+            "ENTER, ESPACO ou Z confirma. C fecha a loja e inicia a batalha contra o chefe.",
+            "SUBIR DE NIVEL: CIMA/BAIXO escolhe o atributo; ESQUERDA/DIREITA ajusta. ENTER, ESPACO ou Z confirma.",
+            "RESULTADOS: ENTER ou ESPACO continua; ESQUERDA/DIREITA muda a pagina dos itens.",
         ),
     ),
 )
 
-STAT_LABELS = {"hp": "HP", "atk": "ATK", "def_": "DEF", "speed": "SPD", "luck": "LUCK"}
+STAT_LABELS = {"hp": "HP", "atk": "ATQ", "def_": "DEF", "speed": "VEL", "luck": "SORTE"}
 
 
 class MenuScene:
@@ -82,21 +92,13 @@ class MenuScene:
         )
 
     def update(self) -> str | None:
-        confirmar = pressionou(
-            pyxel.KEY_RETURN,
-            pyxel.KEY_KP_ENTER,
-            pyxel.KEY_SPACE,
-            pyxel.KEY_Z,
-            pyxel.GAMEPAD1_BUTTON_A,
-        )
-
         if self.mostrando_regras:
-            if confirmar or pressionou(pyxel.KEY_ESCAPE, pyxel.KEY_X, pyxel.GAMEPAD1_BUTTON_B):
+            if confirmou() or cancelou():
                 self.mostrando_regras = False
                 return None
 
-            esquerda = pressionou(pyxel.KEY_LEFT, pyxel.GAMEPAD1_BUTTON_DPAD_LEFT)
-            direita = pressionou(pyxel.KEY_RIGHT, pyxel.GAMEPAD1_BUTTON_DPAD_RIGHT)
+            esquerda = moveu_esquerda()
+            direita = moveu_direita()
             if esquerda != direita:
                 passo = 1 if direita else -1
                 self.pagina_regras = (self.pagina_regras + passo) % len(PAGINAS_REGRAS)
@@ -105,14 +107,14 @@ class MenuScene:
         opcoes = self._opcoes()
         self.selecionado %= len(opcoes)
 
-        cima = pressionou(pyxel.KEY_UP, pyxel.GAMEPAD1_BUTTON_DPAD_UP)
-        baixo = pressionou(pyxel.KEY_DOWN, pyxel.GAMEPAD1_BUTTON_DPAD_DOWN)
+        cima = moveu_cima()
+        baixo = moveu_baixo()
         if cima != baixo:
             passo = 1 if baixo else -1
             self.selecionado = (self.selecionado + passo) % len(opcoes)
             return None
 
-        if confirmar:
+        if confirmou():
             _, acao = opcoes[self.selecionado]
             if acao == "REGRAS":
                 self.mostrando_regras = True
@@ -176,14 +178,14 @@ class MenuScene:
                 pyxel.text(91, y + offset_texto, ">", 10)
                 pyxel.text(225, y + offset_texto, "<", 10)
 
-        texto_centralizado("SETAS: MOVER   ENTER/SPACE: OK", 201, 6)
+        texto_centralizado("SETAS: MOVER   ENTER/ESPACO: OK", 201, 6)
         texto_centralizado("UM ROGUELIKE DE COMBATE POR TURNOS", 226, 7)
 
 
 class ShopScene:
     TABS = ("COMPRAR", "VENDER", "PREPARAR")
     SLOTS = ("arma", "armadura")
-    ITEMS_PER_PAGE = 3
+    ITEMS_PER_PAGE = 5
 
     def __init__(
         self,
@@ -239,13 +241,13 @@ class ShopScene:
         if self.tab == 0:
             oferta = SHOP_CATALOG[opcao]
             if oferta.get("limite_partida") and opcao in self.session.purchased_limits:
-                return "LIMITE/RUN"
+                return "LIMITE MAX"
             estoque = self.session.stock[opcao]
-            return "ESGOTADO" if estoque == 0 else f"{oferta['preco_compra']}G x{estoque}"
+            return "ESGOTADO" if estoque == 0 else f"{oferta['preco_compra']} OURO x{estoque}"
 
         if self.tab == 1:
             item = self._item(opcao)
-            return f"+{preco_venda(item.item_id)}G" if item is not None else "--"
+            return f"+{preco_venda(item.item_id)} OURO" if item is not None else "--"
 
         if opcao.startswith("slot:"):
             return "RETIRAR" if self._item(opcao) is not None else "--"
@@ -260,7 +262,7 @@ class ShopScene:
         if item is None:
             return "SEM EQUIPAMENTO" if opcao.startswith("slot:") else "SEM ITEM"
         if item.tipo == "arma":
-            return f"ATK +{item.bonus_atk} EQUIPADO"
+            return f"ATQ +{item.bonus_atk} EQUIPADO"
         if item.tipo == "armadura":
             return f"DEF +{item.bonus_defesa} EQUIPADO"
 
@@ -270,7 +272,7 @@ class ShopScene:
                 return f"CURA {item.percentual_cura * 100:g}% HP MAX"
             return f"CURA ATE {item.valor} HP"
         if efeito == "buff_atk":
-            return f"ATK +{item.valor} PERMANENTE"
+            return f"ATQ +{item.valor} PERMANENTE"
         if efeito == "buff_defesa":
             return f"DEF +{item.valor} PERMANENTE"
         return "EFEITO NAO DISPONIVEL"
@@ -283,8 +285,8 @@ class ShopScene:
         if self.session.closed:
             return
 
-        esquerda = pyxel.btnp(pyxel.KEY_LEFT)
-        direita = pyxel.btnp(pyxel.KEY_RIGHT)
+        esquerda = moveu_esquerda()
+        direita = moveu_direita()
         if esquerda or direita:
             if esquerda != direita:
                 deslocamento = 1 if direita else -1
@@ -302,13 +304,13 @@ class ShopScene:
         if not opcoes:
             return
 
-        cima = pyxel.btnp(pyxel.KEY_UP)
-        baixo = pyxel.btnp(pyxel.KEY_DOWN)
+        cima = moveu_cima()
+        baixo = moveu_baixo()
         if cima != baixo:
             deslocamento = 1 if baixo else -1
             self.selected = (self.selected + deslocamento) % len(opcoes)
 
-        if pressionou(pyxel.KEY_SPACE, pyxel.KEY_RETURN, pyxel.KEY_Z):
+        if confirmou():
             self.confirmar(opcoes[self.selected])
 
     def confirmar(self, opcao: str) -> None:
@@ -349,27 +351,34 @@ class ShopScene:
         self._ajustar_selecao(self.item_ids)
 
     def draw(self) -> None:
-        desenhar_fundo("loja", 160, 120)
-        pyxel.text(4, 3, f"LOJA {self.session.onda_chefe}", 10)
-        pyxel.text(88, 3, f"OURO:{self.player.gold}"[:17], 10)
+        desenhar_fundo("loja")
+        painel(14, 10, 292, 220)
 
-        abas = " ".join(
+        pyxel.text(24, 19, f"LOJA - ONDA {self.session.onda_chefe}", 10)
+        ouro_txt = f"OURO: {self.player.gold}"
+        pyxel.text(296 - len(ouro_txt) * 4, 19, ouro_txt, 10)
+        pyxel.line(24, 29, 295, 29, 5)
+
+        abas = "   ".join(
             f"[{tab}]" if index == self.tab else tab
             for index, tab in enumerate(self.TABS)
         )
-        pyxel.text(4, 12, abas, 7)
+        texto_centralizado(abas, 34, 7)
 
-        for index, slot in enumerate(self.SLOTS):
-            item = self.player.equipamentos.get(slot)
-            nome = item.nome if item is not None else "VAZIO"
-            pyxel.text(4, 21 + index * 8, f"{slot.upper()}: {nome}"[:38], 6)
-
+        # Resumo de atributos e equipamentos do jogador
+        pyxel.rect(24, 44, 272, 25, 0)
+        pyxel.rectb(24, 44, 272, 25, 5)
         pyxel.text(
-            4,
-            37,
-            f"HP:{self.player.hp}/{self.player.max_hp} ATK:{self.player.ataque_total()} DEF:{self.player.defesa_total()}"[:38],
+            30,
+            48,
+            f"HP {self.player.hp}/{self.player.max_hp}   ATQ {self.player.ataque_total()}   DEF {self.player.defesa_total()}   VEL {self.player.speed}"[:64],
             11,
         )
+        arma = self.player.equipamentos["arma"]
+        armadura = self.player.equipamentos["armadura"]
+        arma_nome = arma.nome if arma is not None else "VAZIO"
+        armadura_nome = armadura.nome if armadura is not None else "VAZIO"
+        pyxel.text(30, 59, f"ARMA: {arma_nome[:18]}   ARMADURA: {armadura_nome[:18]}"[:64], 6)
 
         opcoes = self.item_ids
         self._ajustar_selecao(opcoes)
@@ -377,32 +386,37 @@ class ShopScene:
 
         if not opcoes:
             vazio = "NENHUM ITEM PARA VENDER" if self.tab == 1 else "NENHUM ITEM DISPONIVEL"
-            pyxel.text(6, 49, vazio, 6)
+            texto_centralizado(vazio, 104, 6)
 
         for index, opcao in enumerate(opcoes[inicio : inicio + self.ITEMS_PER_PAGE], start=inicio):
             selecionado = index == self.selected
             cor = 10 if selecionado else 7
-            y = 49 + (index - inicio) * 9
+            y = 77 + (index - inicio) * 13
+
+            if selecionado:
+                pyxel.rect(24, y - 2, 272, 10, 5)
 
             preco = self._preco_texto(opcao)
-            x_preco = 156 - len(preco) * 4
-            limite_nome = max(1, (x_preco - 10) // 4)
+            x_preco = 292 - len(preco) * 4
+            limite_nome = max(1, (x_preco - 32) // 4)
             cursor = ">" if selecionado else " "
             nome = cursor + self._item_nome(opcao)
 
-            pyxel.text(6, y, nome[:limite_nome], cor)
+            pyxel.text(28, y, nome[:limite_nome], cor)
             pyxel.text(x_preco, y, preco, cor)
 
+        pyxel.line(24, 145, 295, 145, 5)
         efeito = self._efeito_texto(opcoes[self.selected]) if opcoes else ""
-        pyxel.text(6, 77, efeito[:37], 7)
+        pyxel.text(26, 151, f"EFEITO: {efeito}"[:66] if efeito else "", 7)
 
-        for index, linha in enumerate(textwrap.wrap(self.message, 37)[:2]):
-            pyxel.text(6, 85 + index * 8, linha, 10)
+        for index, linha in enumerate(textwrap.wrap(self.message, 66)[:2]):
+            pyxel.text(26, 164 + index * 9, linha, 10)
 
+        pyxel.line(24, 190, 295, 190, 5)
         pagina = (self.selected // self.ITEMS_PER_PAGE) + 1
         total = max(1, (len(opcoes) + self.ITEMS_PER_PAGE - 1) // self.ITEMS_PER_PAGE)
-        pyxel.text(6, 103, f"L/R:ABA ENTER:OK {pagina}/{total}", 6)
-        pyxel.text(6, 112, "C: ENFRENTAR CHEFE", 10)
+        texto_centralizado(f"< >: ABA   ENTER/Z: OK   PAG {pagina}/{total}", 197, 6)
+        texto_centralizado("C: SAIR DA LOJA E ENFRENTAR CHEFE", 210, 10)
 
 
 class LevelUpScene:
@@ -414,57 +428,84 @@ class LevelUpScene:
         self.pontos_restantes = LEVEL_UP_POINTS
         self.selecionado = 0
         self.distribuido = {stat: 0 for stat in STATS_DISPONIVEIS}
+        self.aviso = ""
+
+    def _valor_atual(self, stat: str) -> int:
+        if stat == "hp":
+            return int(self.player.max_hp)
+        return int(getattr(self.player, stat))
 
     def update(self) -> None:
-        if pyxel.btnp(pyxel.KEY_UP):
-            self.selecionado = (self.selecionado - 1) % len(STATS_DISPONIVEIS)
-        if pyxel.btnp(pyxel.KEY_DOWN):
-            self.selecionado = (self.selecionado + 1) % len(STATS_DISPONIVEIS)
+        cima = moveu_cima()
+        baixo = moveu_baixo()
+        if cima != baixo:
+            passo = 1 if baixo else -1
+            self.selecionado = (self.selecionado + passo) % len(STATS_DISPONIVEIS)
+            self.aviso = ""
 
         stat = STATS_DISPONIVEIS[self.selecionado]
-        if pyxel.btnp(pyxel.KEY_RIGHT) and self.pontos_restantes > 0:
-            self.distribuido[stat] += 1
-            self.pontos_restantes -= 1
-        if pyxel.btnp(pyxel.KEY_LEFT) and self.distribuido[stat] > 0:
-            self.distribuido[stat] -= 1
-            self.pontos_restantes += 1
+        esquerda = moveu_esquerda()
+        direita = moveu_direita()
+        if esquerda != direita:
+            if direita and self.pontos_restantes > 0:
+                self.distribuido[stat] += 1
+                self.pontos_restantes -= 1
+                self.aviso = ""
+            elif esquerda and self.distribuido[stat] > 0:
+                self.distribuido[stat] -= 1
+                self.pontos_restantes += 1
+                self.aviso = ""
 
-        if (
-            pressionou(
-                pyxel.KEY_SPACE,
-                pyxel.KEY_RETURN,
-                pyxel.KEY_KP_ENTER,
-                pyxel.KEY_Z,
-                pyxel.GAMEPAD1_BUTTON_A,
-            )
-            and self.pontos_restantes == 0
-        ):
-            aplicar_pontos_nivel(self.player, self.distribuido)
-            self.on_done(self.niveis_pendentes - 1, self.outcome)
+        if confirmou():
+            if self.pontos_restantes == 0:
+                aplicar_pontos_nivel(self.player, self.distribuido)
+                self.on_done(self.niveis_pendentes - 1, self.outcome)
+            else:
+                self.aviso = "DISTRIBUA TODOS OS PONTOS ANTES DE CONFIRMAR"
 
     def draw(self) -> None:
         desenhar_fundo("final")
+        painel(28, 16, 264, 208)
+
         nivel_exibido = max(1, self.player.level - self.niveis_pendentes + 1)
-        texto_centralizado(f"LEVEL UP! Nivel {nivel_exibido}", 16, 10, 320)
-        pyxel.text(16, 40, f"Pontos restantes: {self.pontos_restantes}", 10)
+        titulo = f"SUBIU DE NIVEL! NIVEL {nivel_exibido}"
+        if self.niveis_pendentes > 1:
+            titulo += f" (+{self.niveis_pendentes - 1} PEND.)"
+        texto_centralizado(titulo, 26, 10)
+        pyxel.line(44, 38, 275, 38, 5)
+
+        cor_pts = 10 if self.pontos_restantes > 0 else 11
+        texto_centralizado(f"PONTOS RESTANTES: {self.pontos_restantes}", 46, cor_pts)
 
         for idx, stat in enumerate(STATS_DISPONIVEIS):
-            cursor = ">" if idx == self.selecionado else " "
-            cor = 10 if idx == self.selecionado else 7
+            y = 66 + idx * 20
+            ativo = idx == self.selecionado
+            if ativo:
+                pyxel.rect(44, y - 3, 232, 12, 5)
+            cursor = ">" if ativo else " "
+            cor = 10 if ativo else 7
+            atual = self._valor_atual(stat)
             ganho = self.distribuido[stat] * STAT_POINT_VALUE[stat]
-            pyxel.text(
-                16,
-                72 + idx * 20,
-                f"{cursor} {STAT_LABELS[stat]}: {self.distribuido[stat]} (+{ganho})",
-                cor,
-            )
+            if ganho > 0:
+                linha = f"{cursor} {STAT_LABELS[stat]:5s} : {atual:3d} -> {atual + ganho:3d} (+{ganho})"
+            else:
+                linha = f"{cursor} {STAT_LABELS[stat]:5s} : {atual:3d} (+0)"
+            pyxel.text(52, y, linha, cor)
 
-        pyxel.text(16, 200, "LEFT/RIGHT: ajustar", 6)
-        pyxel.text(16, 216, "ENTER/Z: confirmar", 6)
+        if self.aviso:
+            texto_centralizado(self.aviso[:58], 168, 14)
+
+        pyxel.line(44, 184, 275, 184, 5)
+        texto_centralizado("CIMA/BAIXO: ATRIBUTO   ESQ/DIR: AJUSTAR", 192, 6)
+        texto_centralizado(
+            "ENTER / ESPACO / Z: CONFIRMAR",
+            204,
+            11 if self.pontos_restantes == 0 else 6,
+        )
 
 
 class WaveCompleteScene:
-    ITEMS_PER_PAGE = 3
+    ITEMS_PER_PAGE = 4
 
     def __init__(self, outcome: WaveOutcome, on_continue):
         self.outcome = outcome
@@ -475,40 +516,51 @@ class WaveCompleteScene:
         itens = self.outcome.itens
         max_page = max(0, (len(itens) - 1) // self.ITEMS_PER_PAGE)
 
-        if pyxel.btnp(pyxel.KEY_LEFT):
+        if moveu_esquerda():
             self.loot_page = max(0, self.loot_page - 1)
-        if pyxel.btnp(pyxel.KEY_RIGHT):
+        if moveu_direita():
             self.loot_page = min(max_page, self.loot_page + 1)
 
-        if pyxel.btnp(pyxel.KEY_SPACE):
+        if confirmou():
             self.on_continue(self.outcome)
 
     def draw(self) -> None:
-        desenhar_fundo("final", 160, 120)
-        texto_centralizado(f"ONDA {self.outcome.wave} VENCIDA", 28, 7, 160)
-        pyxel.text(18, 42, f"XP: +{self.outcome.xp}", 6)
-        pyxel.text(100, 42, f"OURO: +{self.outcome.gold}", 10)
-        pyxel.text(18, 52, f"ACOES: {self.outcome.player_actions}", 6)
+        desenhar_fundo("final")
+        painel(28, 16, 264, 208)
+
+        texto_centralizado(f"ONDA {self.outcome.wave} VENCIDA", 28, 10)
+        pyxel.line(44, 40, 275, 40, 5)
+
+        pyxel.text(48, 50, f"XP GANHO: +{self.outcome.xp}", 6)
+        pyxel.text(180, 50, f"OURO: +{self.outcome.gold}", 10)
+        pyxel.text(48, 64, f"ACOES: {self.outcome.player_actions}   RODADAS: {self.outcome.rounds}", 7)
 
         if self.outcome.hp_recovered:
-            pyxel.text(18, 62, f"HP RECUPERADO: +{self.outcome.hp_recovered}", 10)
+            pyxel.text(48, 78, f"HP RECUPERADO APOS CHEFE: +{self.outcome.hp_recovered}", 11)
 
+        pyxel.line(44, 92, 275, 92, 5)
         itens = self.outcome.itens
         inicio = self.loot_page * self.ITEMS_PER_PAGE
         pagina = itens[inicio : inicio + self.ITEMS_PER_PAGE]
-        pyxel.text(18, 72, "LOOT:", 10)
+        pyxel.text(48, 100, "RECOMPENSAS:", 10)
 
         if pagina:
             for indice, item in enumerate(pagina):
-                pyxel.text(42, 72 + indice * 8, item.nome[:19], 7)
+                pyxel.text(56, 114 + indice * 12, f"- {item.nome[:46]}", 7)
             if len(itens) > self.ITEMS_PER_PAGE:
                 total_paginas = (len(itens) - 1) // self.ITEMS_PER_PAGE + 1
-                pyxel.text(122, 72, f"{self.loot_page + 1}/{total_paginas}", 6)
+                pyxel.text(244, 100, f"{self.loot_page + 1}/{total_paginas}", 6)
+                texto_centralizado("< >: PAGINA DE ITENS", 168, 6)
         else:
-            pyxel.text(42, 72, "NENHUM", 5)
+            pyxel.text(56, 114, "NENHUM", 5)
 
-        proximo = "SPACE: IR A LOJA" if self.outcome.abrir_loja else "SPACE: PROXIMA ONDA"
-        texto_centralizado(proximo, 108, 6, 160)
+        pyxel.line(44, 186, 275, 186, 5)
+        proximo = (
+            "ENTER / ESPACO: IR A LOJA"
+            if self.outcome.abrir_loja
+            else "ENTER / ESPACO: PROXIMA ONDA"
+        )
+        texto_centralizado(proximo, 198, 10)
 
 
 class GameOverScene:
@@ -520,14 +572,26 @@ class GameOverScene:
         pass
 
     def draw(self) -> None:
-        desenhar_fundo("final", 160, 120)
-        texto_centralizado("GAME OVER", 44, 7, 160)
-        texto_centralizado(f"OURO FINAL: {self.gold}", 60, 10, 160)
-        texto_centralizado("SPACE: VOLTAR AO MENU", 84, 6, 160)
+        desenhar_fundo("final")
+        painel(36, 28, 248, 184)
+
+        texto_centralizado("FIM DE JOGO", 44, 14)
+        pyxel.line(54, 58, 265, 58, 5)
+
+        if self.summary is not None:
+            texto_centralizado(f"ONDA ALCANCADA: {self.summary.final_wave}/{TOTAL_WAVES}", 74, 7)
+            texto_centralizado(f"ONDAS VENCIDAS: {self.summary.waves_won}", 92, 7)
+            texto_centralizado(f"OURO FINAL: {self.gold}", 110, 10)
+            texto_centralizado(f"DURACAO: {self.summary.duration_seconds}s", 128, 6)
+        else:
+            texto_centralizado(f"OURO FINAL: {self.gold}", 96, 10)
+
+        pyxel.line(54, 158, 265, 158, 5)
+        texto_centralizado("ENTER / ESPACO: VOLTAR AO MENU", 174, 6)
 
 
 class VictoryScene:
-    ITEMS_PER_PAGE = 3
+    ITEMS_PER_PAGE = 4
 
     def __init__(self, summary: MatchSummary | None = None):
         self.summary = summary
@@ -539,32 +603,38 @@ class VictoryScene:
 
     def update(self) -> None:
         max_page = max(0, (len(self.itens) - 1) // self.ITEMS_PER_PAGE)
-        if pyxel.btnp(pyxel.KEY_LEFT):
+        if moveu_esquerda():
             self.loot_page = max(0, self.loot_page - 1)
-        if pyxel.btnp(pyxel.KEY_RIGHT):
+        if moveu_direita():
             self.loot_page = min(max_page, self.loot_page + 1)
 
     def draw(self) -> None:
-        desenhar_fundo("final", 160, 120)
-        texto_centralizado("VITORIA", 12, 7, 160)
-        pyxel.text(8, 28, f"XP GANHO: {self.xp}", 6)
-        pyxel.text(8, 40, f"OURO FINAL: {self.gold}", 10)
+        desenhar_fundo("final")
+        painel(28, 16, 264, 208)
 
+        texto_centralizado("VITORIA!", 26, 10)
+        texto_centralizado(f"CAMPANHA CONCLUIDA ({TOTAL_WAVES}/{TOTAL_WAVES} ONDAS)", 39, 11)
+        pyxel.line(44, 51, 275, 51, 5)
+
+        pyxel.text(48, 60, f"OURO FINAL: {self.gold}", 10)
+        pyxel.text(168, 60, f"XP ONDA FINAL: +{self.xp}", 6)
+        if self.duration_seconds is not None:
+            pyxel.text(48, 74, f"DURACAO TOTAL: {self.duration_seconds}s", 7)
+
+        pyxel.line(44, 88, 275, 88, 5)
         inicio = self.loot_page * self.ITEMS_PER_PAGE
         pagina = self.itens[inicio : inicio + self.ITEMS_PER_PAGE]
-        pyxel.text(8, 54, "LOOT:", 10)
+        pyxel.text(48, 96, "RECOMPENSAS DO CHEFE:", 10)
 
         if pagina:
             for indice, item in enumerate(pagina):
-                pyxel.text(8, 66 + indice * 8, item.nome[:35], 10)
+                pyxel.text(56, 110 + indice * 12, f"- {item.nome[:46]}", 7)
             if len(self.itens) > self.ITEMS_PER_PAGE:
                 total_paginas = (len(self.itens) - 1) // self.ITEMS_PER_PAGE + 1
-                pyxel.text(116, 54, f"{self.loot_page + 1}/{total_paginas}", 6)
-                pyxel.text(8, 92, "L/R: PAGINA DO LOOT", 6)
+                pyxel.text(244, 96, f"{self.loot_page + 1}/{total_paginas}", 6)
+                texto_centralizado("< >: PAGINA DE ITENS", 166, 6)
         else:
-            pyxel.text(8, 66, "NENHUM", 5)
+            pyxel.text(56, 110, "NENHUM", 5)
 
-        if self.duration_seconds is not None:
-            pyxel.text(8, 104, f"DURACAO: {self.duration_seconds}s", 6)
-
-        texto_centralizado("SPACE: VOLTAR AO MENU", 112, 6, 160)
+        pyxel.line(44, 186, 275, 186, 5)
+        texto_centralizado("ENTER / ESPACO: VOLTAR AO MENU", 198, 6)

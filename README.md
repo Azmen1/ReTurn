@@ -54,9 +54,9 @@ Quando uma fuga é bem-sucedida, a batalha fica suspensa e pode ser retomada pel
 | Confirmar uma opção do menu | Enter, Espaço ou Z |
 | Trocar páginas das regras | Setas para esquerda e para direita |
 | Fechar as regras | Esc ou X |
-| Iniciar uma rodada de combate | Espaço |
+| Iniciar uma rodada de combate | Enter, Espaço ou Z |
 | Selecionar uma ação de combate | Setas direcionais |
-| Confirmar uma ação de combate | Enter ou Espaço |
+| Confirmar uma ação de combate | Enter, Espaço ou Z |
 | Fechar a seleção de itens | Esc ou X |
 | Trocar abas da loja | Setas para esquerda e para direita |
 | Selecionar um item na loja | Setas para cima e para baixo |
@@ -65,7 +65,7 @@ Quando uma fuga é bem-sucedida, a batalha fica suspensa e pode ser retomada pel
 | Escolher um atributo ao subir de nível | Setas para cima e para baixo |
 | Adicionar ou retirar pontos de um atributo | Setas para direita e para esquerda |
 | Confirmar a distribuição completa dos pontos | Enter, Espaço ou Z |
-| Avançar após uma vitória de onda ou voltar ao menu no encerramento | Espaço |
+| Avançar após uma vitória de onda ou voltar ao menu no encerramento | Enter, Espaço ou Z |
 
 ## Tecnologias utilizadas
 

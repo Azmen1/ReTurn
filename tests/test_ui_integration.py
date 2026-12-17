@@ -53,7 +53,7 @@ def make_fake_pyxel():
         m._draw_calls = []
 
     m.reset_frame = reset_frame
-    m.init = lambda w, h, **kw: None
+    m.init = lambda w, h, **kw: setattr(m, "init_kwargs", kw)
     m.run = lambda upd, drw: None
     m.quit = lambda: setattr(m, "_quit_called", True)
     m.btnp = lambda k: k in m._pressed
@@ -122,7 +122,9 @@ class TestUIIntegration(unittest.TestCase):
             )
             self.assertIsInstance(app.current_state, self.MenuScene)
             self.assertGreater(len(app.sprite_library.sheets), 0)
-            self.assertEqual(len(self.FUNDOS), 8)
+            self.assertEqual(len(self.FUNDOS), 4)
+            self.assertEqual(self.pyxel.init_kwargs.get("display_scale"), 3)
+            self.assertFalse(hasattr(app, "legacy_canvas"))
 
             # Menu -> Rules -> Back -> Start Battle
             self._step(app, 1, pressed=(self.pyxel.KEY_DOWN,))
@@ -443,35 +445,211 @@ class TestUIIntegration(unittest.TestCase):
                 self.assertLess(y + 5, 237, f"ESC text y={y}..{y+5} overlaps border at y=237")
 
     def test_titles_centered_and_double_level_up_shows_sequential_levels(self):
-        from return_game.core.models import Player, WaveOutcome
+        from return_game.core.models import MatchSummary, Player, WaveOutcome
 
-        # GameOver centered on 160px
+        # Fim de Jogo centered on native 320x240 and displays run progress in PT-BR
+        summary = MatchSummary("DERROTA", 9, 8, 74.2, [], 150, 20, 90, 80)
         self.pyxel.reset_frame()
-        self.GameOverScene().draw()
-        go_title = [c for c in self.pyxel._draw_calls if c[0] == "text" and c[3] == "GAME OVER"][0]
-        self.assertEqual(go_title[1], (160 - len("GAME OVER") * 4) // 2)
+        self.GameOverScene(summary).draw()
+        go_texts = [c for c in self.pyxel._draw_calls if c[0] == "text"]
+        go_title = [c for c in go_texts if c[3] == "FIM DE JOGO"][0]
+        self.assertEqual(go_title[1], (320 - len("FIM DE JOGO") * 4) // 2)
+        self.assertEqual(go_title[4], 14)
+        joined_go = " ".join(c[3] for c in go_texts)
+        self.assertIn("ONDA", joined_go)
+        self.assertIn("8", joined_go)
+        self.assertIn("74.2", joined_go)
+        self.assertNotIn("80G", joined_go)
 
-        # Victory centered on 160px
+        # Victory centered on native 320x240
         self.pyxel.reset_frame()
         self.VictoryScene().draw()
-        vic_title = [c for c in self.pyxel._draw_calls if c[0] == "text" and c[3] == "VITORIA"][0]
-        self.assertEqual(vic_title[1], (160 - len("VITORIA") * 4) // 2)
+        vic_title = [c for c in self.pyxel._draw_calls if c[0] == "text" and c[3] == "VITORIA!"][0]
+        self.assertEqual(vic_title[1], (320 - len("VITORIA!") * 4) // 2)
 
-        # WaveComplete centered on 160px
-        outcome = WaveOutcome(wave=15, encounter={"tier": 3, "category": "CHEFE", "archetype": "DUELISTA", "pattern": ()})
+        # WaveComplete centered on native 320x240 and shows pagination hint when > 1 page
+        loot_items = [self.Item.from_catalog("pocao") for _ in range(5)]
+        outcome = WaveOutcome(
+            wave=15,
+            encounter={"tier": 3, "category": "CHEFE", "archetype": "DUELISTA", "pattern": ()},
+            itens=loot_items,
+        )
         self.pyxel.reset_frame()
         self.WaveCompleteScene(outcome, lambda o: None).draw()
-        wc_title = [c for c in self.pyxel._draw_calls if c[0] == "text" and "ONDA 15 VENCIDA" in c[3]][0]
-        self.assertEqual(wc_title[1], (160 - len(wc_title[3]) * 4) // 2)
+        wc_texts = [c for c in self.pyxel._draw_calls if c[0] == "text"]
+        wc_title = [c for c in wc_texts if "ONDA 15 VENCIDA" in c[3]][0]
+        self.assertEqual(wc_title[1], (320 - len(wc_title[3]) * 4) // 2)
+        self.assertTrue(any("PAGINA" in c[3] for c in wc_texts))
 
-        # Double LevelUp: player already level 3 with 2 pending -> first screen shows Nivel 2, centered on 320px
+        # Double LevelUp: shows NIVEL 2 in PT-BR, current stat preview, and warning if confirming early
         p = Player()
         p.level = 3
+        lu = self.LevelUpScene(p, 2, outcome, lambda *a: None)
+        self.pyxel.reset_frame(pressed=(self.pyxel.KEY_RETURN,))
+        lu.update()  # 3 points still remaining -> must warn instead of advancing
         self.pyxel.reset_frame()
-        self.LevelUpScene(p, 2, outcome, lambda *a: None).draw()
-        lu_title = [c for c in self.pyxel._draw_calls if c[0] == "text" and "LEVEL UP!" in c[3]][0]
-        self.assertIn("Nivel 2", lu_title[3])
+        lu.draw()
+        lu_texts = [c for c in self.pyxel._draw_calls if c[0] == "text"]
+        lu_title = [c for c in lu_texts if "SUBIU DE NIVEL!" in c[3]][0]
+        self.assertIn("NIVEL 2", lu_title[3])
         self.assertEqual(lu_title[1], (320 - len(lu_title[3]) * 4) // 2)
+        self.assertTrue(any("30" in c[3] and "HP" in c[3] for c in lu_texts))
+        self.assertTrue(any("DISTRIBUA" in c[3].upper() for c in lu_texts))
+
+    def test_portuguese_ui_no_digit_g_glitch_and_battle_damage_bounds(self):
+        from return_game.core.campaign import ShopSession
+        from return_game.core.models import Player
+
+        # Shop prices use OURO (never digit+G glued together)
+        p = Player()
+        p.gold = 125
+        sh = self.ShopScene(p, ShopSession(15), lambda *a: None, lambda: None)
+        self.pyxel.reset_frame()
+        sh.draw()
+        shop_texts = [c[3] for c in self.pyxel._draw_calls if c[0] == "text"]
+        self.assertFalse(any("125G" in t or "15G" in t or "30G" in t for t in shop_texts), shop_texts)
+        self.assertTrue(any("OURO: 125" in t for t in shop_texts))
+
+        # Battle engine uses Portuguese log prompts and damage number stays below Enemy HUD (y=80)
+        with tempfile.TemporaryDirectory() as td:
+            app = self.App(save_path=Path(td) / "matches.json", rng=random.Random(1), auto_run=False)
+            bs = app.criar_batalha()
+            self.assertIn("PROXIMA RODADA", bs.engine.battle_log[-1])
+            bs._adicionar_numero_dano(bs.player, 5)
+            num = bs.damage_numbers[-1]
+            # Final Y after rising `tempo` frames must remain below Enemy HUD bottom (y=80)
+            self.assertGreater(num["y"] - num["tempo"], 80)
+
+    def test_defense_visual_stance_impact_buffering_and_combined_status_badge(self):
+        from return_game.core.campaign import gerar_encontro
+        from return_game.ui.visuals import ATTACK_FRAMES
+
+        with tempfile.TemporaryDirectory() as td:
+            app = self.App(save_path=Path(td) / "matches.json", rng=random.Random(1), auto_run=False)
+            app.campaign.player.speed = 1
+            enc = gerar_encontro(1, rng=random.Random(1))
+            enc["archetype"] = "BASICO"
+            enc["pattern"] = ("ATACAR",)
+            enc["speed"] = 10
+            eng = app.campaign.create_battle(encounter_stats=enc)
+            bs = self.BattleScene(
+                eng,
+                lambda *a: None,
+                lambda *a: None,
+                lambda *a: None,
+                sprite_library=app.sprite_library,
+            )
+
+            # Bug 3: While defending (outside active defense animation), sprite holds "guard" stance
+            bs.player.defendendo = True
+            anim_action, _, _ = bs.visuals.animation(bs.player, "player", 1)
+            self.assertEqual(anim_action, "guard")
+
+            # Bug 4: Combined status when both defendendo and contra_ataque are True
+            bs.player.contra_ataque = True
+            status_both = bs._status_combatente(bs.player)
+            self.assertIsNotNone(status_both)
+            self.assertIn("GUARDA", status_both[0])
+            self.assertIn("CONTRA", status_both[0])
+
+            # Bug 2: During enemy attack BEFORE impact (frame < ATTACK_FRAMES),
+            # player's guard stays visible and contra_ataque doesn't flip prematurely
+            bs.player.contra_ataque = False
+            bs.engine.start_round()
+            bs._processar_fila_turnos()
+            self.assertTrue(bs.visuals.busy)
+            # Frame 1 (well before impact at frame 24)
+            bs.update()
+            self.assertTrue(bs.visuals.is_defending(bs.player))
+            self.assertFalse(bs.visuals.has_counter(bs.player))
+            self.assertEqual(bs._status_combatente(bs.player)[0], "GUARDA ATIVA")
+
+            # Advance to impact frame (ATTACK_FRAMES) -> guard drops & CONTRA-ATAQUE appears!
+            while bs.visuals.busy and bs.visuals.event.elapsed < ATTACK_FRAMES:
+                bs.update()
+            self.assertFalse(bs.visuals.is_defending(bs.player))
+            self.assertTrue(bs.visuals.has_counter(bs.player))
+            self.assertEqual(bs._status_combatente(bs.player)[0], "CONTRA-ATAQUE")
+
+    def test_battle_hides_iniciar_rodada_during_post_battle_transition_and_levelup_cancels_opposing_keys(self):
+        from return_game.core.models import Player, WaveOutcome
+
+        # Bug 1: Post-victory & post-defeat transitions must not flash "INICIAR RODADA"
+        with tempfile.TemporaryDirectory() as td:
+            app = self.App(save_path=Path(td) / "m.json", rng=random.Random(1), auto_run=False)
+            app.campaign.player.atk = 500
+            app.campaign.player.speed = 50
+            app.current_state = app.criar_batalha()
+            bs = app.current_state
+            bs.engine.start_round()
+            bs._processar_fila_turnos()
+            bs._executar_acao_player(0)
+            while bs.visuals.busy:
+                self.pyxel.reset_frame()
+                app.update()
+            self.assertGreater(app.transition_frame, 0)
+            self.pyxel.reset_frame()
+            bs.draw()
+            texts = [c[3] for c in self.pyxel._draw_calls if c[0] == "text"]
+            self.assertFalse(any("INICIAR RODADA" in t for t in texts), texts)
+
+            app2 = self.App(save_path=Path(td) / "m2.json", rng=random.Random(1), auto_run=False)
+            app2.current_state = app2.criar_batalha()
+            bs2 = app2.current_state
+            app2.campaign.player.hp = 0
+            self.pyxel.reset_frame()
+            app2.update()
+            self.assertGreater(app2.transition_frame, 0)
+            self.pyxel.reset_frame()
+            bs2.draw()
+            texts2 = [c[3] for c in self.pyxel._draw_calls if c[0] == "text"]
+            self.assertFalse(any("INICIAR RODADA" in t for t in texts2), texts2)
+
+        # Bug 2: LevelUp simultaneous LEFT+RIGHT or UP+DOWN must cancel out cleanly
+        lu = self.LevelUpScene(Player(), 1, WaveOutcome(1, {}), lambda *a: None)
+        lu.distribuido["hp"] = 3
+        lu.pontos_restantes = 0
+        self.pyxel.reset_frame(pressed=(self.pyxel.KEY_LEFT, self.pyxel.KEY_RIGHT))
+        lu.update()
+        self.assertEqual(lu.distribuido["hp"], 3)
+        self.assertEqual(lu.pontos_restantes, 0)
+
+        self.pyxel.reset_frame(pressed=(self.pyxel.KEY_UP, self.pyxel.KEY_DOWN))
+        lu.update()
+        self.assertEqual(lu.selecionado, 0)
+
+    def test_enter_and_z_confirm_across_battle_results_and_end_screens(self):
+        with tempfile.TemporaryDirectory() as td:
+            app = self.App(
+                save_path=Path(td) / "matches.json",
+                rng=random.Random(1),
+                auto_run=False,
+            )
+            app.campaign.player.atk = 200
+            app.campaign.player.speed = 50
+            app.current_state = app.criar_batalha()
+
+            # Start round with ENTER (not only SPACE)
+            self._step(app, 1, pressed=(self.pyxel.KEY_RETURN,))
+            self.assertTrue(app.current_state.waiting_player_action)
+
+            # Confirm attack with Z
+            self._step(app, 1, pressed=(self.pyxel.KEY_Z,))
+            self._step(app, 100)
+            self.assertIsInstance(app.current_state, self.WaveCompleteScene)
+
+            # Advance WaveComplete with ENTER
+            self._step(app, 1, pressed=(self.pyxel.KEY_RETURN,))
+            self._step(app, self.TRANSITION_FRAMES + 1)
+            self.assertIsInstance(app.current_state, self.BattleScene)
+
+            # Defeat -> GameOver -> Return to Menu with ENTER
+            app.campaign.player.hp = 0
+            self._step(app, self.TRANSITION_FRAMES + 2)
+            self.assertIsInstance(app.current_state, self.GameOverScene)
+            self._step(app, 1, pressed=(self.pyxel.KEY_RETURN,))
+            self._step(app, self.TRANSITION_FRAMES + 1)
+            self.assertIsInstance(app.current_state, self.MenuScene)
 
 
 if __name__ == "__main__":

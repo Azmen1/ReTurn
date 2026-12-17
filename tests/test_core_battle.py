@@ -208,6 +208,94 @@ class TestBattleEngine(unittest.TestCase):
         self.assertEqual([i.item_id for i in itens_a], [i.item_id for i in itens_b])
         self.assertEqual(xp_a, xp_b)
 
+    def test_loot_respects_tier_progression_and_run_limits(self):
+        # Tier 1 enemies must never drop Tier 2/3 items (machado, armadura_ferro, totems)
+        rng = random.Random(1234)
+        e1 = Enemy(gerar_encontro(1, rng=rng))
+        p = Player({**config.PLAYER_BASE_STATS, "luck": 15})
+        seen_t1 = set()
+        for _ in range(500):
+            dropped, _ = gerar_loot(e1, p, rng=rng)
+            seen_t1.update(it.item_id for it in dropped)
+        self.assertNotIn("machado", seen_t1)
+        self.assertNotIn("armadura_ferro", seen_t1)
+        self.assertNotIn("totem_vitalidade", seen_t1)
+        self.assertNotIn("totem_furia", seen_t1)
+
+        # Tier 3 enemies must not drop run-limited shop-only totem_furia repeatedly
+        e12 = Enemy(gerar_encontro(12, rng=rng))
+        seen_t3 = set()
+        for _ in range(500):
+            dropped, _ = gerar_loot(e12, p, rng=rng)
+            seen_t3.update(it.item_id for it in dropped)
+        self.assertIn("totem_vitalidade", seen_t3)
+        self.assertNotIn("totem_furia", seen_t3)
+
+    def test_totem_vitalidade_heals_percentage_of_max_hp(self):
+        p = Player({**config.PLAYER_BASE_STATS, "hp": 10, "max_hp": 60})
+        totem = Item.from_catalog("totem_vitalidade")
+        self.assertIsNotNone(totem.percentual_cura)
+        # 50% of 60 max HP = 30 HP (scales better than fixed 20 HP pocao_grande)
+        self.assertEqual(calcular_cura(totem, p), 30)
+
+    def test_player_defend_blocks_redundant_guard_without_wasting_turn(self):
+        p = Player({**config.PLAYER_BASE_STATS, "speed": 10})
+        enc = gerar_encontro(1, rng=random.Random(1))
+        eng = BattleEngine(p, 1, enc, rng=random.Random(1))
+        eng.start_round()
+
+        first = eng.player_defend()
+        self.assertTrue(first.ok)
+        self.assertTrue(first.consumes_turn)
+        self.assertTrue(p.defendendo)
+
+        second = eng.player_defend()
+        self.assertFalse(second.ok)
+        self.assertFalse(second.consumes_turn)
+        self.assertEqual(eng.turn_actions, 1)
+
+    def test_attacking_lowers_attackers_own_guard_for_player_and_enemy(self):
+        # Player defends on R1, then attacks on R2 -> guard must drop when attacking
+        p = Player({**config.PLAYER_BASE_STATS, "speed": 10})
+        enc = gerar_encontro(6, rng=random.Random(1))
+        enc["archetype"] = "GUARDIAO"
+        enc["name"] = "GUARDIAO"
+        enc["pattern"] = config.PATTERNS["GUARDIAO"]  # DEFENDER, ATACAR, ATACAR
+        eng = BattleEngine(p, 6, enc, rng=random.Random(1))
+
+        eng.start_round()
+        eng.player_defend()
+        eng.advance_turn()
+        eng.step_enemy()  # GUARDIAO defends
+        eng.advance_turn()
+        eng.end_round()
+        self.assertTrue(p.defendendo)
+        self.assertTrue(eng.enemy.defendendo)
+
+        # Next round: Player attacks -> player's own guard drops immediately
+        eng.start_round()
+        eng.player_attack()
+        self.assertFalse(p.defendendo)
+        eng.advance_turn()
+        # Enemy attacks while it was defending? Wait: Player already broke enemy guard above,
+        # so test enemy attacking while still defending separately:
+        eng.end_round()
+
+        p2 = Player({**config.PLAYER_BASE_STATS, "speed": 1})
+        enc2 = dict(enc, speed=10)
+        eng2 = BattleEngine(p2, 6, enc2, rng=random.Random(1))
+        eng2.start_round()
+        eng2.step_enemy()  # GUARDIAO defends
+        eng2.advance_turn()
+        eng2.player_defend()  # Player defends instead of hitting GUARDIAO
+        eng2.advance_turn()
+        eng2.end_round()
+        self.assertTrue(eng2.enemy.defendendo)
+
+        eng2.start_round()
+        eng2.step_enemy()  # GUARDIAO attacks -> its own guard MUST drop!
+        self.assertFalse(eng2.enemy.defendendo)
+
 
 if __name__ == "__main__":
     unittest.main()

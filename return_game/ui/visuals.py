@@ -1,6 +1,6 @@
 """Controlador de animações de batalha e utilitários visuais compartilhados."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import pyxel
 
 
@@ -18,6 +18,40 @@ DEATH_START = HP_START + HP_FRAMES
 
 def pressionou(*teclas: int) -> bool:
     return any(pyxel.btnp(tecla) for tecla in teclas)
+
+
+def confirmou() -> bool:
+    return pressionou(
+        pyxel.KEY_RETURN,
+        pyxel.KEY_KP_ENTER,
+        pyxel.KEY_SPACE,
+        pyxel.KEY_Z,
+        pyxel.GAMEPAD1_BUTTON_A,
+    )
+
+
+def cancelou() -> bool:
+    return pressionou(
+        pyxel.KEY_ESCAPE,
+        pyxel.KEY_X,
+        pyxel.GAMEPAD1_BUTTON_B,
+    )
+
+
+def moveu_cima() -> bool:
+    return pressionou(pyxel.KEY_UP, pyxel.GAMEPAD1_BUTTON_DPAD_UP)
+
+
+def moveu_baixo() -> bool:
+    return pressionou(pyxel.KEY_DOWN, pyxel.GAMEPAD1_BUTTON_DPAD_DOWN)
+
+
+def moveu_esquerda() -> bool:
+    return pressionou(pyxel.KEY_LEFT, pyxel.GAMEPAD1_BUTTON_DPAD_LEFT)
+
+
+def moveu_direita() -> bool:
+    return pressionou(pyxel.KEY_RIGHT, pyxel.GAMEPAD1_BUTTON_DPAD_RIGHT)
 
 
 def texto_centralizado(texto: str, y: int, cor: int = 7, largura_tela: int = 320) -> None:
@@ -45,6 +79,7 @@ class VisualEvent:
     callback: object = None
     on_impact: object = None
     on_defeat: object = None
+    status_before: dict[object, tuple[bool, bool]] = field(default_factory=dict)
 
 
 class BattleVisuals:
@@ -65,6 +100,28 @@ class BattleVisuals:
     def hp(self, entity, actual: int) -> int:
         return max(0, min(entity.max_hp, self.display_hp.get(entity, int(actual))))
 
+    def is_defending(self, entity) -> bool:
+        event = self.event
+        if (
+            event
+            and event.kind == "attack"
+            and event.elapsed < ATTACK_FRAMES
+            and entity in event.status_before
+        ):
+            return event.status_before[entity][0]
+        return bool(getattr(entity, "defendendo", False))
+
+    def has_counter(self, entity) -> bool:
+        event = self.event
+        if (
+            event
+            and event.kind == "attack"
+            and event.elapsed < ATTACK_FRAMES
+            and entity in event.status_before
+        ):
+            return event.status_before[entity][1]
+        return bool(getattr(entity, "contra_ataque", False))
+
     def _start(self, event: VisualEvent) -> None:
         if self.busy:
             raise RuntimeError("Ja existe uma apresentacao em andamento.")
@@ -80,6 +137,7 @@ class BattleVisuals:
         callback=None,
         on_impact=None,
         on_defeat=None,
+        status_before: dict[object, tuple[bool, bool]] | None = None,
     ) -> None:
         self.set_hp(target, hp_before)
         duration = DEATH_START + PAUSE_FRAMES
@@ -98,6 +156,7 @@ class BattleVisuals:
                 callback=callback,
                 on_impact=on_impact,
                 on_defeat=on_defeat,
+                status_before=dict(status_before) if status_before else {},
             )
         )
 
@@ -206,6 +265,14 @@ class BattleVisuals:
                 and ATTACK_FRAMES <= event.elapsed < HP_START
             ):
                 return "idle", self.clock // 6, -facing * 3
+
+        if self.is_defending(entity):
+            count = (
+                self.sprite_library.frame_count(sprite_key, "guard")
+                if self.sprite_library
+                else 1
+            )
+            return "guard", (self.clock // 8) % max(1, count), 0
 
         return "idle", self.clock // 6, 0
 

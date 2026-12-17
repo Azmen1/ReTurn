@@ -302,14 +302,13 @@ def carregar_fundos(assets_root: Path | None = None) -> None:
         traducao[indice] = len(paleta_atual) + offset
 
     pyxel.colors[:] = paleta_atual + novas_cores
+    FUNDOS.clear()
 
     for index, nome in enumerate(ARQUIVOS_FUNDO):
         recorte = atlas.crop((0, index * 240, 320, (index + 1) * 240))
-        for largura, altura in ((320, 240), (160, 120)):
-            imagem = recorte.resize((largura, altura), PNGImage.Resampling.NEAREST)
-            recurso = pyxel.Image(largura, altura)
-            recurso.data_ptr()[:] = imagem.tobytes().translate(bytes(traducao))
-            FUNDOS[nome, largura, altura] = recurso
+        recurso = pyxel.Image(320, 240)
+        recurso.data_ptr()[:] = recorte.tobytes().translate(bytes(traducao))
+        FUNDOS[nome, 320, 240] = recurso
 
 
 def desenhar_fundo(nome: str, largura: int = 320, altura: int = 240) -> None:

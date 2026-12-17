@@ -38,6 +38,27 @@ class TestProgressionAndShop(unittest.TestCase):
         with self.assertRaises(ValueError):
             gerar_encontro(21)
 
+    def test_waves_16_to_20_continue_scaling_without_plateau(self):
+        from return_game.core.campaign import _interpolar, _referencias_por_onda
+
+        refs = _referencias_por_onda()
+        w16 = _interpolar(refs, 16)
+        w18 = _interpolar(refs, 18)
+        w20 = _interpolar(refs, 20)
+        self.assertGreater(w18["hp"], w16["hp"])
+        self.assertGreater(w20["hp"], w18["hp"])
+        self.assertGreater(w20["atk"], w16["atk"])
+
+    def test_xp_scales_monotonically_with_wave_and_category(self):
+        # Elites and bosses give at least as much XP as preceding common waves
+        xp_w1 = gerar_encontro(1, rng=random.Random(1))["xp_reward"]
+        xp_w4 = gerar_encontro(4, rng=random.Random(1))["xp_reward"]
+        xp_w5 = gerar_encontro(5, rng=random.Random(1))["xp_reward"]
+        xp_w20 = gerar_encontro(20, rng=random.Random(1))["xp_reward"]
+        self.assertLess(xp_w1, xp_w4)
+        self.assertLessEqual(xp_w4, xp_w5)
+        self.assertGreater(xp_w20, xp_w5)
+
     def test_level_up_and_apply_points(self):
         p = Player()
         p.xp = xp_necessario(1) + xp_necessario(2)

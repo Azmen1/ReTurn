@@ -18,6 +18,7 @@ from return_game.ui.screens import (
     VictoryScene,
     WaveCompleteScene,
 )
+from return_game.ui.visuals import confirmou
 
 MENU = "MENU"
 BATTLE = "BATTLE"
@@ -29,8 +30,6 @@ WAVE_COMPLETE = "WAVE_COMPLETE"
 
 TRANSITION_FRAMES = 20
 TRANSITION_MIDDLE = TRANSITION_FRAMES // 2
-
-LEGACY_SCENES = (ShopScene, GameOverScene, VictoryScene, WaveCompleteScene)
 
 
 class App:
@@ -57,10 +56,9 @@ class App:
         self.transition_frame = 0
         self.sprite_library: SpriteLibrary | None = None
 
-        pyxel.init(320, 240, title="ReTurn", display_scale=4, quit_key=pyxel.KEY_NONE)
+        pyxel.init(320, 240, title="ReTurn", display_scale=3, quit_key=pyxel.KEY_NONE)
         self.sprite_library = SpriteLibrary()
         carregar_fundos()
-        self.legacy_canvas = pyxel.Image(160, 120)
 
         if auto_run:
             pyxel.run(self.update, self.draw)
@@ -179,7 +177,7 @@ class App:
             return
 
         if isinstance(self.current_state, (GameOverScene, VictoryScene)):
-            if pyxel.btnp(pyxel.KEY_SPACE):
+            if confirmou():
                 self.campaign.reset()
                 self.change_state(MENU)
                 return
@@ -188,11 +186,6 @@ class App:
 
     def draw(self) -> None:
         self.current_state.draw()
-
-        if isinstance(self.current_state, LEGACY_SCENES):
-            self.legacy_canvas.blt(0, 0, pyxel.screen, 0, 0, 160, 120)
-            # Compensa a escala em torno do centro do recorte.
-            pyxel.blt(80, 60, self.legacy_canvas, 0, 0, 160, 120, scale=2)
 
         if self.transition_frame:
             if self.transition_frame <= TRANSITION_MIDDLE:
