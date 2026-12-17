@@ -88,8 +88,14 @@ source .venv/bin/activate
 Instale as dependências e execute:
 
 ```bash
-python -m pip install pyxel==2.9.9 Pillow
-python main.py
+python -m pip install -r requirements.txt
+python -m return_game
+```
+
+Também é possível executar diretamente por `python main.py`. Para rodar a suíte de testes automatizados:
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 Mantenha a estrutura de pastas do projeto, incluindo os sprites e as quatro imagens de fundo dentro de `assets`.
@@ -171,12 +177,13 @@ Esses conceitos fazem com que as decisões do jogador tenham consequências calc
 
 | Caminho | Responsabilidade |
 |---|---|
-| `main.py` | Inicialização, controle da partida e transições entre telas |
-| `scenes/` | Menu, batalhas, loja, evolução e resultados |
-| `entities/` | Representação do jogador, dos inimigos e dos itens |
-| `systems/` | Regras de combate, progressão, recompensas, comércio e recursos visuais |
-| `data/` | Configurações de balanceamento, catálogos e histórico de partidas |
+| `main.py` / `return_game/__main__.py` | Pontos de entrada do jogo (`python main.py` ou `python -m return_game`) |
+| `return_game/core/` | Núcleo puro de regras (sem Pyxel/Pillow): configurações, entidades, combate, progressão, loja e campanha |
+| `return_game/ui/` | Camada de apresentação em Pyxel: assets (sprites/fundos), animações, cena de batalha e telas |
+| `return_game/app.py` | Integração entre `core` e `ui`, loop do Pyxel e transições entre telas |
 | `assets/` | Sprites e imagens de fundo |
+| `data/` | Histórico local de partidas (`matches.json`) |
+| `tests/` | Testes automatizados do núcleo e de integração da interface |
 
 ## Proposta educacional
 
