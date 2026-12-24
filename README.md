@@ -190,3 +190,14 @@ Esses conceitos fazem com que as decisões do jogador tenham consequências calc
 ReTurn reúne programação, raciocínio lógico, planejamento, criação visual e análise de dados em um projeto prático.
 
 Seu desenvolvimento permite estudar como decisões técnicas e artísticas influenciam a experiência do jogador. Durante as partidas, a relação entre atributos, recursos e probabilidades incentiva a observação de padrões e a adaptação de estratégias.
+
+## Créditos e Licença
+
+### Sprites e assets
+
+- Os sprites medievais em pixel art dos personagens (`assets/Black Units/`, `assets/Blue Units/`, `assets/Purple Units/`, `assets/Red Units/` e `assets/Yellow Units/`) pertencem ao pacote **[Tiny Swords](https://pixelfrog-assets.itch.io/tiny-swords)**, criado por **Pixel Frog**.
+
+### Licença
+
+- O código-fonte deste projeto é distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
+- Os assets visuais de terceiros permanecem sujeitos às respectivas licenças de seus autores originais.
