@@ -10,6 +10,20 @@ O jogador precisa superar uma sequência de **20 ondas de inimigos**, escolhendo
 
 Os inimigos comuns e elites são sorteados entre os tipos disponíveis, enquanto os chefes aparecem em encontros definidos. Essa combinação oferece variedade entre as partidas e permite aprender os padrões de combate.
 
+## Capturas e Gameplay
+
+<p align="center">
+  <img src="docs/media/gameplay_battle.gif" alt="Gameplay de combate por turnos em ReTurn" width="520" />
+</p>
+
+| Menu principal | Batalha (Onda 1) |
+| :---: | :---: |
+| ![Menu principal](docs/media/screen_menu.png) | ![Batalha em ReTurn](docs/media/screen_battle.png) |
+
+| Loja pré-chefe | Chefe Colosso (Onda 5) |
+| :---: | :---: |
+| ![Loja pré-chefe](docs/media/screen_shop.png) | ![Chefe Colosso](docs/media/screen_boss.png) |
+
 ## Objetivo e funcionamento
 
 O objetivo é sobreviver até a última onda e derrotar o chefe final.
