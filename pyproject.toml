@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "return-game"
 version = "0.2.0"
-description = "ReTurn - Roguelike de combate por turnos em pixel art com Pyxel."
+description = "ReTurn - Turn-based pixel-art medieval roguelike built with Pyxel."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,5 +1,10 @@
 # ReTurn
 
+[![CI](https://github.com/Azmen1/ReTurn/actions/workflows/ci.yml/badge.svg)](https://github.com/Azmen1/ReTurn/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Azmen1/ReTurn)](https://github.com/Azmen1/ReTurn/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+
 **Every turn counts. Every choice can change the outcome of the battle.**
 
 ## About the Game
