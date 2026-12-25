@@ -1,217 +1,217 @@
 # ReTurn
 
-**Cada turno conta. Cada escolha pode mudar o resultado da batalha.**
+**Every turn counts. Every choice can change the outcome of the battle.**
 
-## Sobre o jogo
+## About the Game
 
-ReTurn é um jogo de combate por turnos desenvolvido em Python com a biblioteca Pyxel. Com estética em pixel art e ambientação medieval, o projeto combina estratégia, evolução de personagem e gerenciamento de recursos em uma experiência inspirada em roguelikes.
+ReTurn is a turn-based combat game built in Python with the Pyxel library. Featuring pixel-art visuals and a medieval setting, the project combines strategy, character progression, and resource management in a roguelike-inspired experience.
 
-O jogador precisa superar uma sequência de **20 ondas de inimigos**, escolhendo quando atacar, defender, utilizar itens ou tentar fugir. Ao vencer os confrontos, recebe experiência, ouro e possíveis itens, que ajudam a enfrentar desafios cada vez mais difíceis.
+The player must survive a sequence of **20 enemy waves**, choosing when to attack, defend, use items, or attempt to flee. Winning encounters awards experience, gold, and possible item drops to help face increasingly difficult challenges.
 
-Os inimigos comuns e elites são sorteados entre os tipos disponíveis, enquanto os chefes aparecem em encontros definidos. Essa combinação oferece variedade entre as partidas e permite aprender os padrões de combate.
+Common and elite enemies are drawn randomly from the available archetypes, while bosses appear in fixed encounters. This combination provides variety across runs while letting players learn combat patterns.
 
-## Capturas e Gameplay
+## Screenshots and Gameplay
 
 <p align="center">
-  <img src="docs/media/gameplay_battle.gif" alt="Gameplay de combate por turnos em ReTurn" width="520" />
+  <img src="docs/media/gameplay_battle.gif" alt="Turn-based combat gameplay in ReTurn" width="520" />
 </p>
 
-| Menu principal | Batalha (Onda 1) |
+| Main Menu | Battle (Wave 1) |
 | :---: | :---: |
-| ![Menu principal](docs/media/screen_menu.png) | ![Batalha em ReTurn](docs/media/screen_battle.png) |
+| ![Main menu](docs/media/screen_menu.png) | ![Battle in ReTurn](docs/media/screen_battle.png) |
 
-| Loja pré-chefe | Chefe Colosso (Onda 5) |
+| Pre-Boss Shop | Colosso Boss (Wave 5) |
 | :---: | :---: |
-| ![Loja pré-chefe](docs/media/screen_shop.png) | ![Chefe Colosso](docs/media/screen_boss.png) |
+| ![Pre-boss shop](docs/media/screen_shop.png) | ![Colosso boss battle](docs/media/screen_boss.png) |
 
-## Objetivo e funcionamento
+## Objective and Core Loop
 
-O objetivo é sobreviver até a última onda e derrotar o chefe final.
+The goal is to survive until the last wave and defeat the final boss.
 
-A campanha é organizada em quatro blocos de cinco encontros. Cada bloco contém três inimigos comuns, um elite e um chefe.
+The campaign is organized into four blocks of five encounters. Each block contains three common enemies, one elite, and one boss.
 
-| Onda | Chefe |
+| Wave | Boss (in-game name) |
 |---|---|
-| 5 | Colosso |
-| 10 | Sentinela |
-| 15 | Espadachim |
-| 20 | Comandante |
+| 5 | `Colosso` (Colossus) |
+| 10 | `Sentinela` (Sentinel) |
+| 15 | `Espadachim` (Swordsman) |
+| 20 | `Comandante` (Commander) |
 
-Antes de cada chefe, o jogador pode visitar a loja para comprar, vender e preparar itens. Após derrotar os chefes das ondas 5, 10 e 15, recupera parte da vida para continuar a jornada.
+Before each boss, the player can visit the shop to buy, sell, and prepare items. After defeating the bosses on waves 5, 10, and 15, part of the player's HP is restored to continue the journey.
 
-Durante o combate, a velocidade determina quem age primeiro, e a sorte funciona como critério de desempate. Os inimigos seguem padrões de ações que podem incluir ataques, defesa, preparação de golpes fortes e recuperação entre ataques.
+During combat, speed determines turn order, with luck acting as the tiebreaker. Enemies follow action patterns that can include attacks, defense, charging heavy strikes, and recovery between attacks.
 
-A ação de defender reduz o dano do próximo golpe recebido e, caso o personagem sobreviva, concede um bônus para seu próximo ataque.
+Defending reduces damage from the next incoming hit and, if the player survives, grants a bonus to their next attack.
 
-Ao acumular experiência suficiente, o personagem sobe de nível e recebe pontos para distribuir entre vida, ataque, defesa, velocidade e sorte.
+Once enough experience is accumulated, the character levels up and receives points to distribute across HP, attack, defense, speed, and luck.
 
-## Principais recursos
+## Key Features
 
-- Combate por turnos com quatro opções: atacar, usar item, defender e fugir.
-- Inimigos comuns e elites aleatórios, com características e padrões diferentes.
-- Chefes fixos a cada cinco ondas.
-- Evolução de personagem com distribuição de atributos.
-- Inventário com armas, armaduras, consumíveis e totens.
-- Loja com compra, venda e preparação de itens.
-- Animações de combate e atualização visual das barras de vida.
-- Fundos próprios para menu, loja, batalhas e encerramento.
-- Menu com opções para iniciar, consultar regras e sair.
-- Registro local dos resultados e das estatísticas das partidas.
+- Turn-based combat with four actions: attack (`ATACAR`), use item (`ITEM`), defend (`DEFENDER`), and flee (`FUGIR`).
+- Randomized common and elite enemies with distinct stats and patterns.
+- Fixed boss encounters every five waves.
+- Character progression with manual stat point distribution.
+- Inventory featuring weapons, armor, consumables, and totems.
+- Shop with buy, sell, and item preparation tabs.
+- Combat animations and live HP bar updates.
+- Dedicated pixel-art backgrounds for the menu, shop, battles, and end screens.
+- Menu options to start, review rules, and exit.
+- Local logging of match outcomes and statistics.
 
-Quando uma fuga é bem-sucedida, a batalha fica suspensa e pode ser retomada pelo menu enquanto o jogo permanece aberto. O histórico de partidas registra resultados; ele não funciona como salvamento de uma campanha em andamento.
+When a flee attempt succeeds, the battle is suspended and can be resumed from the menu while the game remains open. The match history file records completed outcomes; it does not save an in-progress campaign across restarts.
 
-## Controles
+## Controls
 
-| Tela ou situação | Comando |
+| Screen or situation | Input |
 |---|---|
-| Navegar pelo menu | Setas para cima e para baixo |
-| Confirmar uma opção do menu | Enter, Espaço ou Z |
-| Trocar páginas das regras | Setas para esquerda e para direita |
-| Fechar as regras | Esc ou X |
-| Iniciar uma rodada de combate | Enter, Espaço ou Z |
-| Selecionar uma ação de combate | Setas direcionais |
-| Confirmar uma ação de combate | Enter, Espaço ou Z |
-| Fechar a seleção de itens | Esc ou X |
-| Trocar abas da loja | Setas para esquerda e para direita |
-| Selecionar um item na loja | Setas para cima e para baixo |
-| Confirmar uma operação na loja | Enter, Espaço ou Z |
-| Sair da loja e enfrentar o chefe | C |
-| Escolher um atributo ao subir de nível | Setas para cima e para baixo |
-| Adicionar ou retirar pontos de um atributo | Setas para direita e para esquerda |
-| Confirmar a distribuição completa dos pontos | Enter, Espaço ou Z |
-| Avançar após uma vitória de onda ou voltar ao menu no encerramento | Enter, Espaço ou Z |
+| Navigate the menu | Up and Down arrow keys |
+| Confirm a menu option | Enter, Space, or Z |
+| Flip through rules pages | Left and Right arrow keys |
+| Close the rules screen | Esc or X |
+| Start a combat round | Enter, Space, or Z |
+| Select a combat action | Arrow keys |
+| Confirm a combat action | Enter, Space, or Z |
+| Close item selection | Esc or X |
+| Switch shop tabs | Left and Right arrow keys |
+| Select an item in the shop | Up and Down arrow keys |
+| Confirm a shop transaction | Enter, Space, or Z |
+| Leave the shop and face the boss | C |
+| Pick a stat during level-up | Up and Down arrow keys |
+| Add or remove stat points | Right and Left arrow keys |
+| Confirm full point allocation | Enter, Space, or Z |
+| Advance after a wave victory or return to menu on end screens | Enter, Space, or Z |
 
-## Tecnologias utilizadas
+## Tech Stack
 
-- **Python:** linguagem responsável pela lógica e pela organização do projeto.
-- **Pyxel:** criação da janela, leitura dos comandos, desenho das telas e animações.
-- **Pillow:** processamento das imagens PNG e adaptação dos recursos visuais.
-- **JSON:** armazenamento local do histórico de partidas.
+- **Python:** core game logic and project structure.
+- **Pyxel:** window management, input handling, screen rendering, and animations.
+- **Pillow:** PNG image processing and palette adaptation.
+- **JSON:** local match history storage.
 
-## Como executar
+## How to Run
 
-Com o Python instalado, abra o terminal na pasta que contém `main.py`.
+With Python installed, open a terminal in the folder containing `main.py`.
 
-Crie e ative um ambiente virtual no Linux:
+Create and activate a virtual environment on Linux:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Instale as dependências e execute:
+Install dependencies and launch the game:
 
 ```bash
 python -m pip install -r requirements.txt
 python -m return_game
 ```
 
-Também é possível executar diretamente por `python main.py`. Para rodar a suíte de testes automatizados:
+You can also run it directly with `python main.py`. To execute the automated test suite:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Mantenha a estrutura de pastas do projeto, incluindo os sprites e as quatro imagens de fundo dentro de `assets`.
+Keep the repository directory layout intact, including the sprites and four background images inside `assets/`.
 
-## Conceitos STEAM utilizados
+## STEAM Concepts Applied
 
-STEAM integra cinco áreas do conhecimento: **Ciências, Tecnologia, Engenharia, Artes e Matemática**. No ReTurn, essas áreas se relacionam por meio das regras do jogo, da programação, da composição visual e da análise das partidas.
+STEAM integrates five disciplines: **Science, Technology, Engineering, Arts, and Mathematics**. In ReTurn, these fields intersect through game rules, programming, visual composition, and match-data analysis.
 
-### S — Science: Ciências
+### S — Science
 
-A dimensão científica aparece na possibilidade de investigar o comportamento do jogo por meio de observação, hipóteses e experimentação.
+The scientific aspect comes from investigating game behavior through observation, hypotheses, and experimentation.
 
-Uma pergunta possível é: **investir em defesa permite sobreviver por mais ondas do que investir apenas em ataque?**
+One example question is: **does investing in defense allow surviving more waves than investing only in attack?**
 
-Para investigar essa hipótese, é possível realizar várias partidas, variar a distribuição dos atributos e comparar os resultados. Como existem elementos aleatórios, repetir o experimento ajuda a distinguir tendências de resultados ocasionais.
+To test this hypothesis, players can run multiple matches, vary stat allocation, and compare outcomes. Because random elements exist, repeating trials helps distinguish true trends from luck.
 
-O jogo registra informações como duração da partida, ondas vencidas, ações realizadas, dano recebido e movimentações de ouro. Esses dados podem apoiar análises sobre dificuldade, estratégias e balanceamento.
+The game records match duration, waves won, actions taken, damage received, and gold flow. These metrics support analysis of difficulty, strategy, and balance.
 
-Assim, o projeto oferece uma base para exercitar o método científico, sem pressupor que uma estratégia seja melhor antes de observar os resultados.
+This makes the project a practical base for applying the scientific method rather than assuming a strategy is optimal before collecting data.
 
-### T — Technology: Tecnologia
+### T — Technology
 
-A tecnologia está presente na transformação das regras e ideias em um sistema interativo.
+Technology turns rules and ideas into an interactive system.
 
-Python implementa os personagens, os cálculos de combate, o inventário e a progressão. O Pyxel conecta essa lógica aos comandos do jogador e à apresentação visual, utilizando um ciclo contínuo de atualização e desenho.
+Python implements characters, combat math, inventory, and progression. Pyxel connects that logic to player input and visual rendering through a continuous update/draw loop.
 
-O Pillow prepara imagens e adapta suas cores à paleta utilizada pelo jogo. O formato JSON permite registrar os resultados das partidas para consulta posterior.
+Pillow prepares images and adapts their colors to the game palette. JSON stores match results for later inspection.
 
-Esses recursos permitem trabalhar conceitos como programação, representação de dados, processamento de imagens e interação entre usuário e software.
+Together, these tools reinforce programming, data representation, image processing, and human-computer interaction.
 
-### E — Engineering: Engenharia
+### E — Engineering
 
-A engenharia aparece na organização do projeto em componentes com responsabilidades definidas.
+Engineering is reflected in organizing the project into components with clear responsibilities.
 
-As entidades representam personagens e itens; os sistemas concentram regras como combate, progressão e comércio; as cenas organizam as diferentes telas; e os arquivos de dados reúnem parâmetros de balanceamento.
+Models represent characters and items; core systems handle combat, progression, and trading; scenes organize individual screens; and configuration modules collect balancing parameters.
 
-Essa divisão facilita localizar problemas e modificar uma regra sem precisar reescrever todo o jogo.
+This separation makes it easier to locate bugs and tune rules without rewriting the whole game.
 
-O projeto também separa a resolução das ações de combate de sua apresentação visual. Dessa forma, o cálculo do dano e a animação do ataque possuem responsabilidades distintas.
+Combat rule resolution is also decoupled from visual presentation, so damage calculation and attack animation have independent responsibilities.
 
-Validações de saldo, estoque, limite de compra e distribuição de pontos exemplificam a construção de regras que mantêm o funcionamento consistente.
+Checks for balance, stock, purchase limits, and point allocation illustrate how validation rules keep system state consistent.
 
-### A — Arts: Artes
+### A — Arts
 
-As artes contribuem para a identidade visual, a ambientação e a comunicação com o jogador.
+Art drives visual identity, atmosphere, and player feedback.
 
-A estética em pixel art, os personagens medievais e os cenários ajudam a construir o universo de ReTurn. A escolha de cores, o alinhamento dos textos e o destaque da opção selecionada tornam os menus mais legíveis.
+The pixel-art aesthetic, medieval characters, and environments shape the world of ReTurn. Color choices, text alignment, and selection highlights keep menus readable.
 
-As animações de ataque e defesa, as barras de vida e as mensagens de combate comunicam as consequências das ações. Esses elementos permitem perceber o que aconteceu durante uma rodada e orientam a próxima decisão.
+Attack and defense animations, HP bars, and combat logs communicate the consequences of each action, helping the player understand what happened and plan the next turn.
 
-A criação visual também envolve adaptar imagens à resolução e à paleta do jogo, conciliando expressão artística e limitações técnicas.
+Visual design also involves adapting artwork to the game's resolution and palette constraints, balancing artistic expression with technical limits.
 
-### M — Mathematics: Matemática
+### M — Mathematics
 
-A matemática sustenta o combate, a progressão e a economia.
+Mathematics underpins combat, progression, and the economy.
 
-No combate, ataque e defesa participam de uma fórmula de redução de dano. Para um ataque comum, antes dos demais modificadores e do arredondamento:
+During combat, attack and defense feed a damage-reduction formula. For a standard attack, before other modifiers and rounding:
 
 ```text
-dano = ataque_total × 10 / (10 + defesa_total)
+damage = total_attack × 10 / (10 + total_defense)
 ```
 
-Por exemplo, um ataque total de 10 contra uma defesa total de 10 resulta em 5 pontos de dano, antes de outros efeitos.
+For example, a total attack of 10 against a total defense of 10 deals 5 damage before additional effects.
 
-O resultado pode ser ajustado por defesa ativa, golpes fortes e contra-ataques. O sistema também aplica arredondamento e limita a perda de vida ao HP disponível.
+The result may be adjusted by active defense, heavy strikes, and counterattacks. The system also rounds values and clamps HP loss to remaining health.
 
-Outros conceitos matemáticos utilizados incluem:
+Other mathematical concepts used include:
 
-- **Probabilidade:** sorteio de inimigos, obtenção de itens e tentativas de fuga.
-- **Porcentagem:** recuperação de vida, modificadores de atributos e valores de venda.
-- **Progressão aritmética:** a experiência necessária para subir de nível aumenta conforme o nível atual.
-- **Interpolação linear:** cálculo gradual dos atributos dos inimigos entre referências de dificuldade.
-- **Distribuição de recursos:** escolha de como gastar ouro e pontos de atributos.
-- **Geometria e proporção:** posicionamento, centralização e escala dos elementos visuais.
+- **Probability:** enemy rolls, item drops, and flee attempts.
+- **Percentages:** HP recovery, stat modifiers, and sell values.
+- **Arithmetic progression:** experience required to level up scales with the current level.
+- **Linear interpolation:** gradual scaling of enemy stats between difficulty anchors.
+- **Resource allocation:** choosing how to spend gold and stat points.
+- **Geometry and proportion:** positioning, centering, and scaling of visual elements.
 
-Esses conceitos fazem com que as decisões do jogador tenham consequências calculáveis e permitem ajustar a dificuldade de maneira organizada.
+These concepts make player decisions mathematically meaningful and allow difficulty to be tuned systematically.
 
-## Organização do projeto
+## Project Structure
 
-| Caminho | Responsabilidade |
+| Path | Responsibility |
 |---|---|
-| `main.py` / `return_game/__main__.py` | Pontos de entrada do jogo (`python main.py` ou `python -m return_game`) |
-| `return_game/core/` | Núcleo puro de regras (sem Pyxel/Pillow): configurações, entidades, combate, progressão, loja e campanha |
-| `return_game/ui/` | Camada de apresentação em Pyxel: assets (sprites/fundos), animações, cena de batalha e telas |
-| `return_game/app.py` | Integração entre `core` e `ui`, loop do Pyxel e transições entre telas |
-| `assets/` | Sprites e imagens de fundo |
-| `data/` | Histórico local de partidas (`matches.json`) |
-| `tests/` | Testes automatizados do núcleo e de integração da interface |
+| `main.py` / `return_game/__main__.py` | Game entry points (`python main.py` or `python -m return_game`) |
+| `return_game/core/` | Pure rules engine (no Pyxel/Pillow): config, entities, combat, progression, shop, and campaign |
+| `return_game/ui/` | Pyxel presentation layer: assets (sprites/backgrounds), animations, battle view, and screens |
+| `return_game/app.py` | Glue between `core` and `ui`, Pyxel loop, and scene transitions |
+| `assets/` | Sprites and background images |
+| `data/` | Local match history (`matches.json`, git-ignored) |
+| `tests/` | Automated core unit tests and UI integration tests |
 
-## Proposta educacional
+## Educational Purpose
 
-ReTurn reúne programação, raciocínio lógico, planejamento, criação visual e análise de dados em um projeto prático.
+ReTurn brings together programming, logical reasoning, planning, visual design, and data analysis in a hands-on project.
 
-Seu desenvolvimento permite estudar como decisões técnicas e artísticas influenciam a experiência do jogador. Durante as partidas, a relação entre atributos, recursos e probabilidades incentiva a observação de padrões e a adaptação de estratégias.
+Its development demonstrates how technical and artistic decisions shape player experience, while the interplay between stats, resources, and probability encourages pattern recognition and strategic adaptation.
 
-## Créditos e Licença
+## Credits and License
 
-### Sprites e assets
+### Sprites and Assets
 
-- Os sprites medievais em pixel art dos personagens (`assets/Black Units/`, `assets/Blue Units/`, `assets/Purple Units/`, `assets/Red Units/` e `assets/Yellow Units/`) pertencem ao pacote **[Tiny Swords](https://pixelfrog-assets.itch.io/tiny-swords)**, criado por **Pixel Frog**.
+- The medieval pixel-art character sprites (`assets/Black Units/`, `assets/Blue Units/`, `assets/Purple Units/`, `assets/Red Units/`, and `assets/Yellow Units/`) are from the **[Tiny Swords](https://pixelfrog-assets.itch.io/tiny-swords)** asset pack by **Pixel Frog**.
 
-### Licença
+### License
 
-- O código-fonte deste projeto é distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
-- Os assets visuais de terceiros permanecem sujeitos às respectivas licenças de seus autores originais.
+- This project's source code is distributed under the **MIT License** — see [LICENSE](LICENSE).
+- Third-party visual assets remain subject to their respective original authors' licenses.
